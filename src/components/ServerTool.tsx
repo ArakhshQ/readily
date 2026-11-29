@@ -19,6 +19,8 @@ export interface Measure {
   minutes: number;
   pages: number;
   count: number;
+  /** Characters of text, for tools priced per 400 words (2,500 characters). */
+  chars?: number;
 }
 
 interface Props {
@@ -35,6 +37,8 @@ interface Props {
   busyLabel: string;
   /** Multiplies the credit estimate for options that cost more (e.g. a longer video). */
   costFactor?: number;
+  /** Credits added on top for extra steps (notes, translation), given the measured file. */
+  extraCredits?: (m: Measure) => number;
   /** Measures the file for the credit estimate (pages for documents). */
   measure?: (file: File) => Promise<Partial<Measure>>;
   /** Does the whole job and returns the downloads. */
@@ -48,6 +52,7 @@ export function estimate(slug: ToolSlug, credits: number, unit: string | undefin
   if (!credits) return 0;
   if (unit === "minute") return Math.max(1, Math.ceil(m.minutes)) * credits;
   if (unit === "page") return Math.max(1, m.pages) * credits;
+  if (unit === "400 words") return Math.max(1, Math.ceil((m.chars ?? 0) / 2500)) * credits;
   if (unit === "document" || unit === "question") return Math.max(1, Math.ceil(m.pages / 40)) * credits;
   void slug;
   return credits * Math.max(1, m.count);
@@ -97,7 +102,7 @@ export function ServerTool(p: Props) {
   useEffect(() => reset(), [f.items, reset, ...(p.deps ?? [])]);
 
   const per = p.best && tool.premiumOption ? tool.premiumOption.credits : (tool.credits ?? 0);
-  const cost = Math.round(estimate(p.slug, per, tool.unit, m) * (p.costFactor ?? 1));
+  const cost = Math.round(estimate(p.slug, per, tool.unit, m) * (p.costFactor ?? 1)) + (item && p.extraCredits ? p.extraCredits(m) : 0);
   const tooLong = !!p.maxMinutes && m.minutes > p.maxMinutes;
   const short = access.gate.kind === "plan" || access.gate.kind === "trial" ? cost > access.credits : false;
 

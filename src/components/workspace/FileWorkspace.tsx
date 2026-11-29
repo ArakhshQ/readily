@@ -24,7 +24,7 @@ const KIND_NAME: Record<Kind, string> = { image: "image", pdf: "PDF", video: "vi
 /** Tools offered for each kind of file, in the order people usually need them. */
 const TOOLSETS: Record<Kind, { edit: ToolSlug[]; ai: ToolSlug[] }> = {
   image: {
-    edit: ["compress-image", "resize-image", "crop-image", "add-text-to-image", "convert-image", "jpg-to-pdf", "image-to-text"],
+    edit: ["compress-image", "resize-image", "crop-image", "add-text-to-image", "convert-image", "jpg-to-pdf", "image-to-text", "passport-photo"],
     ai: ["remove-background", "upscale-image", "object-eraser", "restore-photo", "colorize-photo", "hd-photo-upscaler", "ai-photo-editor", "product-photo-backgrounds", "photo-to-video"],
   },
   pdf: {
@@ -33,11 +33,11 @@ const TOOLSETS: Record<Kind, { edit: ToolSlug[]; ai: ToolSlug[] }> = {
   },
   video: {
     edit: ["trim-video", "compress-video", "resize-video", "merge-videos", "video-to-mp3"],
-    ai: ["auto-subtitles", "noise-remover", "studio-voice", "remove-silence", "transcribe", "video-background-remover", "video-upscaler", "ai-dubbing", "voice-changer"],
+    ai: ["auto-subtitles", "remove-music-from-video", "noise-remover", "studio-voice", "remove-silence", "transcribe", "meeting-notes", "video-background-remover", "video-upscaler", "ai-dubbing", "voice-changer"],
   },
   audio: {
     edit: ["trim-audio", "convert-audio"],
-    ai: ["noise-remover", "studio-voice", "vocal-remover", "remove-silence", "transcribe", "voice-changer"],
+    ai: ["noise-remover", "studio-voice", "vocal-remover", "remove-silence", "transcribe", "meeting-notes", "voice-changer"],
   },
 };
 

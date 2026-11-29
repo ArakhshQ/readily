@@ -464,4 +464,52 @@ export const IMAGE_GUIDES: Guides = {
       },
     ],
   },
+
+  "passport-photo": {
+    howTo: "How to make a passport photo online",
+    steps: [
+      "Take a photo against a plain light wall, face straight to the camera, in even daylight. Ask someone else to take it from about 1.5 m away, at eye height.",
+      "Drop the photo into the box above and choose the country and document.",
+      "Drag the photo and zoom until the top of the head sits on the upper line and the chin on the lower line, with the face inside the oval.",
+      "Choose whether to keep the background or make it plain, then make the photo.",
+      "Download the digital photo for online forms, and the 4 × 6 in print sheet for printed applications.",
+    ],
+    sections: [
+      {
+        h: "Sizes for each country",
+        p: ["Each preset uses the printed size and the head height (chin to top of the head) that the country publishes. The digital photo is sized for online applications; the print sheet is made for a standard 4 × 6 in (10 × 15 cm) photo print."],
+        list: [
+          "United States passport and visa: 2 × 2 in (51 × 51 mm), head 25 to 35 mm, white or off-white background",
+          "United Kingdom passport: 35 × 45 mm, head 29 to 34 mm, cream or light grey background; digital photos at least 600 × 750 px",
+          "Schengen visa and EU passports: 35 × 45 mm, light background (rules vary a little by country)",
+          "Canada passport: 50 × 70 mm, head 31 to 36 mm, white background",
+          "Australia: 35 × 45 mm, head 32 to 36 mm; China visa: 33 × 48 mm, head 28 to 33 mm",
+          "India visa and passport: 2 × 2 in (51 × 51 mm), white background, digital file under 300 KB",
+        ],
+      },
+      {
+        h: "Getting a photo that is accepted",
+        list: [
+          "Taken in the last 6 months, sharp and in colour",
+          "Neutral face, mouth closed, both eyes open and visible",
+          "No glasses (most countries), no hat, no filters or beauty effects",
+          "Even light with no shadows on the face or behind the head",
+          "Hair away from the eyes and the edges of the face",
+        ],
+        p: [
+          "Rules change, so check the official passport or visa website before you apply. Some countries, including the United States, don't accept photos whose background was edited by software. For those, take the photo against a plain white wall and keep the background as photographed.",
+        ],
+      },
+      {
+        h: "Print it for a few cents",
+        p: [
+          "Order the print sheet as a normal 4 × 6 in (10 × 15 cm) photo print at a pharmacy, supermarket kiosk or online print service, at 100% size. Then cut along the thin grey lines. It costs far less than a photo booth.",
+        ],
+      },
+    ],
+    faq: [
+      { q: "Can I make a passport photo with my phone?", a: "Yes. Take the photo with your phone, open this page in your phone's browser and do everything there. Nothing is uploaded." },
+      { q: "The form needs a smaller file. What do I do?", a: "The US and India presets already stay under their limits. For another limit, run the digital photo through Compress image with that target size." },
+    ],
+  },
 };

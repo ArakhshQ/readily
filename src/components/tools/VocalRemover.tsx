@@ -30,7 +30,7 @@ export default function VocalRemover() {
       actionLabel={keep === "music" ? "Remove vocals" : "Isolate vocals"}
       busyLabel="Separating the song (about a minute)"
       work={async (file, m, report) => {
-        const { audioForUpload } = await import("@/lib/media");
+        const { audioForUpload, deliverAudio } = await import("@/lib/media");
         const { serverRun, creditNote } = await import("@/lib/ai-tools");
         const { fetchResult } = await import("@/lib/ai-client");
         const { baseName, formatBytes } = await import("@/lib/files");
@@ -38,10 +38,14 @@ export default function VocalRemover() {
         const res = await serverRun("vocal-remover", { blob: audio, ext: "mp3", payload: { keep } }, report, "Separating vocals and music");
         const blob = await fetchResult(res.files![0]);
         const label = keep === "music" ? "instrumental" : "vocals";
-        return {
-          res,
-          outputs: [{ blob, name: `${baseName(file.name)} (${label}).mp3`, checks: [keep === "music" ? "Vocals removed" : "Vocals only", "MP3", formatBytes(blob.size), creditNote(res)] }],
-        };
+        const mp3 = { blob, name: `${baseName(file.name)} (${label}).mp3`, checks: [keep === "music" ? "Vocals removed" : "Vocals only", "MP3", formatBytes(blob.size), creditNote(res)] };
+        // A video comes back as a video too, with the new sound and the same picture.
+        if (file.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|mkv)$/i.test(file.name)) {
+          report(0.92, "Putting the sound back into your video");
+          const video = await deliverAudio(file, blob, "sound.mp3", keep === "music" ? "no vocals" : "voices only", m.minutes * 60);
+          return { res, outputs: [video, mp3] };
+        }
+        return { res, outputs: [mp3] };
       }}
       next={["trim-audio", "convert-audio"]}
     />

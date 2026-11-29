@@ -324,3 +324,47 @@ Deno.test("vocal remover keeps the chosen track from the model's output", async 
   const f2 = await call("user-free", { action: "run", tool: "vocal-remover", keep: "vocals", path: upload("user-free", "c.mp3", "tone.mp3") });
   assertEquals(f2.status, 403);
 });
+
+Deno.test("meeting notes: transcript plus notes, charged per minute plus a little for the notes", async () => {
+  reset();
+  user("user-pro", "pro", 700);
+  const r = await call("user-pro", { action: "run", tool: "meeting-notes", speakers: 2, names: ["Interviewer", "Sara"], path: upload("user-pro", "m.mp3", "tone.mp3") });
+  assertEquals(r.status, 200, JSON.stringify(r.body));
+  const minutes = Math.max(1, Math.ceil(r.body.credits_used - 2));
+  assertEquals(r.body.credits_used, minutes + Math.max(2, Math.ceil(minutes / 10)));
+  assert(String(r.body.data.notes).length > 0, "notes returned");
+  assert(Array.isArray(r.body.data.words));
+  const prompt = String((state.anthropicBodies.at(-1) as { messages: { content: string }[] }).messages[0].content);
+  assert(prompt.startsWith("Transcript:"), prompt.slice(0, 80));
+  assertEquals(state.sttForms[0].num_speakers, ["2"]);
+});
+
+Deno.test("translate subtitles: one translation per line, priced by characters, wrong shape refunded", async () => {
+  reset();
+  user("user-basic", "basic", 200);
+  const lines = ["Hello there.", "How are you?", ...Array(6).fill("x".repeat(450))];
+  const r = await call("user-basic", { action: "run", tool: "translate-subtitles", target: "Spanish", lines });
+  assertEquals(r.status, 200, JSON.stringify(r.body));
+  assertEquals(r.body.data.lines, lines.map((l) => `T:${l}`));
+  assertEquals(r.body.credits_used, 2, "about 2,700 characters = 2 credits");
+  assertEquals((await call("user-basic", { action: "run", tool: "translate-subtitles", target: "Spanish<script>", lines })).status, 400);
+  assertEquals((await call("user-basic", { action: "run", tool: "translate-subtitles", target: "Spanish", lines: [] })).status, 400);
+  assertEquals((await call("user-basic", { action: "run", tool: "translate-subtitles", target: "Spanish", lines: Array(3001).fill("a") })).status, 413);
+  const before = credits("user-basic");
+  state.subtitleShort = true;
+  const bad = await call("user-basic", { action: "run", tool: "translate-subtitles", target: "Spanish", lines: ["a", "b"] });
+  assertEquals(bad.status, 502);
+  assertEquals(credits("user-basic"), before, "refunded");
+});
+
+Deno.test("remove music from video: the voices-only track from the vocal remover", async () => {
+  reset();
+  user("user-pro", "pro", 700);
+  state.replicateOutput = { vocals: "https://replicate.delivery/vocals.mp3", no_vocals: "https://replicate.delivery/no_vocals.mp3" };
+  const r = await call("user-pro", { action: "run", tool: "remove-music-from-video", keep: "music", path: upload("user-pro", "v.mp3", "tone.mp3") });
+  assertEquals(r.body.status, "running", JSON.stringify(r.body));
+  assert(String((state.replicateInputs[0] as { version: string }).version).includes("demucs"));
+  state.replicateStatus = "succeeded";
+  const s = await call("user-pro", { action: "status", job: r.body.job });
+  assertEquals((s.body.files as { name: string }[])[0].name, "vocals.mp3", "always the voices, whatever 'keep' says");
+});

@@ -187,7 +187,7 @@ export interface Word {
   speaker_id?: string;
 }
 
-interface Cue {
+export interface Cue {
   start: number;
   end: number;
   text: string;
@@ -279,7 +279,7 @@ export function turns(words: Word[], names: string[] = []): Turn[] {
 /** "Interviewer: …" lines, a blank line between turns; with times: "[1:05] Interviewer: …". */
 export function toTranscript(words: Word[], style: TranscriptStyle = {}): string {
   return turns(words, style.names)
-    .map((t) => `${style.times ? `[${formatTime(t.start)}] ` : ""}${t.speaker ? `${t.speaker}: ` : ""}${t.text}`)
+    .map((t) => `${style.times ? `[${formatTime(Math.floor(t.start))}] ` : ""}${t.speaker ? `${t.speaker}: ` : ""}${t.text}`)
     .join("\n\n");
 }
 
@@ -290,20 +290,41 @@ export const looksRtl = (text: string) => {
   return rtl > ltr;
 };
 
-/** The transcript as a Word document: speaker names in bold, times in grey. */
-export async function transcriptDocx(words: Word[], style: TranscriptStyle, title: string): Promise<Blob> {
+/** Meeting notes text (headings on their own line, "- " bullets) as Word paragraphs. */
+function notesParagraphs(D: typeof import("docx"), notes: string, rtl: boolean) {
+  return notes
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => {
+      const bullet = /^[-•*]\s+/.test(l);
+      const heading = !bullet && l.length < 60 && !/[.!?:]$/.test(l.replace(/:$/, "")) && /:?$/.test(l) && l.split(" ").length <= 5;
+      const text = l.replace(/^[-•*]\s+/, "").replace(/:$/, heading ? "" : ":");
+      return new D.Paragraph({
+        heading: heading ? D.HeadingLevel.HEADING_2 : undefined,
+        bullet: bullet ? { level: 0 } : undefined,
+        bidirectional: rtl || undefined,
+        children: [new D.TextRun({ text, rightToLeft: rtl || undefined })],
+      });
+    });
+}
+
+/** The transcript as a Word document: speaker names in bold, times in grey; meeting notes first if given. */
+export async function transcriptDocx(words: Word[], style: TranscriptStyle, title: string, extra: { notes?: string; list?: Turn[] } = {}): Promise<Blob> {
   const D = await import("docx");
-  const list = turns(words, style.names);
+  const list = extra.list ?? turns(words, style.names);
   const rtl = looksRtl(list.map((t) => t.text).join(" "));
   const children = [
     new D.Paragraph({ heading: D.HeadingLevel.HEADING_1, bidirectional: rtl || undefined, children: [new D.TextRun({ text: title, rightToLeft: rtl || undefined })] }),
+    ...(extra.notes ? notesParagraphs(D, extra.notes, rtl) : []),
+    ...(extra.notes ? [new D.Paragraph({ heading: D.HeadingLevel.HEADING_2, bidirectional: rtl || undefined, children: [new D.TextRun({ text: "Transcript", rightToLeft: rtl || undefined })] })] : []),
     ...list.map(
       (t) =>
         new D.Paragraph({
           bidirectional: rtl || undefined,
           spacing: { after: 160 },
           children: [
-            ...(style.times ? [new D.TextRun({ text: `[${formatTime(t.start)}] `, color: "7A869A", rightToLeft: rtl || undefined })] : []),
+            ...(style.times ? [new D.TextRun({ text: `[${formatTime(Math.floor(t.start))}] `, color: "7A869A", rightToLeft: rtl || undefined })] : []),
             ...(t.speaker ? [new D.TextRun({ text: `${t.speaker}: `, bold: true, rightToLeft: rtl || undefined })] : []),
             new D.TextRun({ text: t.text, rightToLeft: rtl || undefined }),
           ],
@@ -313,3 +334,57 @@ export async function transcriptDocx(words: Word[], style: TranscriptStyle, titl
   const doc = new D.Document({ creator: "Readily", title, sections: [{ children }] });
   return new Blob([await D.Packer.toBlob(doc)], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
 }
+
+// ---------------------------------------------------------------- subtitles and translation
+
+/** Reads an SRT or VTT file into cues. Line breaks inside a cue are kept. */
+export function parseSubtitles(text: string): Cue[] {
+  const time = (t: string) => {
+    const m = t.trim().match(/^(?:(\d+):)?(\d{1,2}):(\d{2})[.,](\d{1,3})$/);
+    if (!m) return null;
+    return Number(m[1] ?? 0) * 3600 + Number(m[2]) * 60 + Number(m[3]) + Number(m[4].padEnd(3, "0")) / 1000;
+  };
+  const out: Cue[] = [];
+  for (const block of text.replace(/^\uFEFF/, "").replace(/\r/g, "").split(/\n{2,}/)) {
+    const lines = block.split("\n");
+    const at = lines.findIndex((l) => l.includes("-->"));
+    if (at < 0) continue;
+    const [a, b] = lines[at].split("-->");
+    const start = time(a);
+    const end = time(b.trim().split(/\s+/)[0]);
+    const body = lines.slice(at + 1).join("\n").trim();
+    if (start === null || end === null || !body) continue;
+    out.push({ start, end, text: body });
+  }
+  return out;
+}
+
+/** Translates lines with the AI server, in pieces that fit one request. */
+export async function translateLines(lines: string[], target: string, report: Report, label = "Translating"): Promise<{ lines: string[]; res: AiResult[] }> {
+  const parts: string[][] = [];
+  let cur: string[] = [];
+  let size = 0;
+  for (const l of lines) {
+    if (cur.length && (cur.length >= 2500 || size + l.length > 50_000)) {
+      parts.push(cur);
+      cur = [];
+      size = 0;
+    }
+    cur.push(l);
+    size += l.length;
+  }
+  if (cur.length) parts.push(cur);
+  const out: string[] = [];
+  const res: AiResult[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    const r = await serverRun("translate-subtitles", { payload: { lines: parts[i], target } }, (p, l) => report((i + p) / parts.length, l), parts.length > 1 ? `${label} (part ${i + 1} of ${parts.length})` : label);
+    const got = (r.data as { lines?: string[] })?.lines ?? [];
+    if (got.length !== parts[i].length) throw new Error("The translation came back incomplete. Your credits were refunded; try again.");
+    out.push(...got);
+    res.push(r);
+  }
+  return { lines: out, res };
+}
+
+/** Rough credits for translating speech: about 900 characters a minute, 2,500 characters a credit. */
+export const speechTranslateCredits = (minutes: number) => Math.max(1, Math.ceil((Math.max(1, minutes) * 900) / 2500));

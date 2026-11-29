@@ -62,6 +62,10 @@ export const RUNNERS: Record<ToolSlug, React.ComponentType> = {
   "grammar-checker": dynamic(() => import("./tools/GrammarChecker"), { ssr: false, loading }),
   paraphraser: dynamic(() => import("./tools/Paraphraser"), { ssr: false, loading }),
   "vocal-remover": dynamic(() => import("./tools/VocalRemover"), { ssr: false, loading }),
+  "meeting-notes": dynamic(() => import("./tools/MeetingNotes"), { ssr: false, loading }),
+  "translate-subtitles": dynamic(() => import("./tools/TranslateSubtitles"), { ssr: false, loading }),
+  "remove-music-from-video": dynamic(() => import("./tools/RemoveMusicFromVideo"), { ssr: false, loading }),
+  "passport-photo": dynamic(() => import("./tools/PassportPhoto"), { ssr: false, loading }),
 };
 
 export function ToolRunner({ slug }: { slug: ToolSlug }) {

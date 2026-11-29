@@ -40,6 +40,29 @@ export const EXTRA_FAQ: Partial<Record<ToolSlug, { q: string; a: string }[]>> = 
 };
 
 export const EXTRA_SECTIONS: Partial<Record<ToolSlug, GuideSection[]>> = {
+  transcribe: [
+    {
+      h: "Notes and translation in the same step",
+      p: [
+        "Tick \u201cAlso write meeting notes\u201d to get a summary, decisions and to-dos on top of the transcript. Pick a language under \u201cTranslate the text\u201d to get a translated copy too, with the same speakers and times.",
+      ],
+    },
+  ],
+  "auto-subtitles": [
+    {
+      h: "Captions in the picture, or a track to switch on",
+      p: [
+        "Highlight words makes big captions that light up each word as it's spoken, the look of Reels, TikTok and Shorts. Classic and Dark box are calmer styles. All three are burned into the picture, so they show on every app, even with the sound off (videos up to 5 minutes).",
+        "Switch on/off adds a subtitle track instead, like on YouTube: quick, and the picture isn't changed. Either way you also get SRT and VTT files, and you can translate the subtitles into another language in the same step.",
+      ],
+    },
+  ],
+  "vocal-remover": [
+    {
+      h: "Videos come back as videos",
+      p: ["Add a video and you get the same video with the new sound, plus the MP3. To keep the speech in a video and drop the background music, Remove music from video does it in one step."],
+    },
+  ],
   "trim-audio": [
     {
       h: "Formats you can trim",

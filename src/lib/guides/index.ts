@@ -17,6 +17,6 @@ export function guideFor(slug: ToolSlug): Guide | undefined {
 }
 
 /** When the tool pages' written content last changed (used for the sitemap's dates). */
-export const CONTENT_UPDATED = "2026-11-21";
+export const CONTENT_UPDATED = "2026-11-29";
 /** When the other public pages last changed. */
 export const PAGES_UPDATED = "2026-11-21";

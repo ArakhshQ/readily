@@ -26,6 +26,7 @@ export type ToolSlug =
   | "add-text-to-image"
   | "resize-video"
   | "merge-videos"
+  | "passport-photo"
   // Paid tools (tools-pro.ts)
   | "noise-remover"
   | "remove-background"
@@ -56,12 +57,15 @@ export type ToolSlug =
   | "product-photo-backgrounds"
   | "grammar-checker"
   | "paraphraser"
-  | "vocal-remover";
+  | "vocal-remover"
+  | "meeting-notes"
+  | "remove-music-from-video"
+  | "translate-subtitles";
 
 export type Category = "pdf" | "image" | "video" | "audio" | "text";
 
 /** What kind of file a tool takes in. */
-export type InputKind = "image" | "pdf" | "image-pdf" | "heic" | "video" | "audio" | "media" | "text" | "any";
+export type InputKind = "image" | "pdf" | "image-pdf" | "heic" | "video" | "audio" | "media" | "text" | "subtitles" | "any";
 
 /** 0 = free for everyone; 1 Basic; 2 Pro; 3 Premium. */
 export type ToolLevel = 0 | 1 | 2 | 3;
@@ -604,6 +608,29 @@ const FREE_TOOLS: Tool[] = [
       { q: "How do I move the text?", a: "Drag it on the preview, or use the Top, Middle and Bottom buttons." },
       { q: "Does it lower the quality of my photo?", a: "No. The text is drawn onto the photo at its full original resolution." },
       { q: "Is my image uploaded?", a: "No. Everything happens in your browser." },
+    ],
+  },
+  {
+    slug: "passport-photo",
+    name: "Passport photo maker",
+    short: "Passport and visa photos at the exact size",
+    title: "Passport Photo Maker: Exact Size for Any Country",
+    promise: "Turn a phone photo into a passport or visa photo at the right size for the US, UK, Schengen, Canada, India and more, plus a sheet ready to print.",
+    seoTitle: "Passport Photo Maker – Free Passport and Visa Photos Online",
+    seoDescription:
+      "Make a passport or visa photo online for free: US 2×2 in, UK and Schengen 35×45 mm, Canada, India, China. Head guides, white background, print sheet. No upload.",
+    category: "image",
+    input: "image",
+    isNew: true,
+    keywords: ["passport photo", "passport photo maker", "visa photo", "2x2 photo", "passport size photo", "35x45 photo", "passport photo online free", "id photo", "us passport photo", "schengen visa photo", "india visa photo", "biometric photo"],
+    accept: IMAGE_ACCEPT,
+    acceptLabel: "one JPG, PNG or WebP photo",
+    multiple: false,
+    related: ["compress-image", "remove-background", "resize-image"],
+    faq: [
+      { q: "Which sizes are included?", a: "United States and India 2 × 2 in (51 × 51 mm); UK, Schengen and EU, Australia, Japan and most other countries 35 × 45 mm; Canada 50 × 70 mm; China 33 × 48 mm." },
+      { q: "Is it free?", a: "Yes, with no sign-up and no watermark. The photo never leaves your device." },
+      { q: "Will it be accepted?", a: "The size and head position follow each country's published rules, but the photo itself must also be right: recent, sharp, evenly lit, a neutral face looking straight at the camera. Check the official site before you apply." },
     ],
   },
   {

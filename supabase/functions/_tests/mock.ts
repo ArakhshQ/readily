@@ -13,6 +13,7 @@ export const state = {
   replicateStatus: "processing" as string,
   replicateInputs: [] as Row[],
   sttForms: [] as Record<string, string[]>[],
+  subtitleShort: false,
   replicateOutput: null as unknown,
   anthropicBodies: [] as Row[],
   subscriptions: new Map<string, Row>(),
@@ -32,6 +33,7 @@ export function reset() {
   state.replicateStatus = "processing";
   state.replicateInputs = [];
   state.sttForms = [];
+  state.subtitleShort = false;
   state.replicateOutput = null;
   state.anthropicBodies = [];
   state.subscriptions.clear();
@@ -179,7 +181,9 @@ export async function mockFetch(input: string | URL | Request, init: RequestInit
     const body = JSON.parse(await bodyText());
     state.anthropicBodies.push(body);
     const sys = String(body.system);
-    const text = sys.includes("turn a user's plain-words request")
+    const text = sys.includes("video subtitles")
+      ? (state.subtitleShort ? JSON.stringify(["only one"]) : JSON.stringify((JSON.parse(String(body.messages[0].content)) as string[]).map((l) => `T:${l}`)))
+      : sys.includes("turn a user's plain-words request")
       ? JSON.stringify({ steps: [{ op: "images_to_pdf", page: "a4" }, { op: "pdf_under_size", target_kb: 2000 }], reply: "I'll combine your scans and keep it under 2 MB." })
       : sys.includes("translator")
         ? "Translated text"

@@ -12,6 +12,8 @@ import {
   MAX_TEXT_CHARS,
   WRITING_MAX_CHARS,
   MAX_TTS_CHARS,
+  SUBTITLE_MAX_CHARS,
+  SUBTITLE_MAX_LINES,
   PLAN_LEVEL,
   SERVER_TOOLS,
   creditsFor,
@@ -129,7 +131,9 @@ async function run(user: User, body: Body) {
   let bytes: Uint8Array | null = null;
   let minutes = 0;
   let chars = 0;
-  if (tool.kind === "text") {
+  if (slug === "translate-subtitles") {
+    chars = subtitleLines(body.lines).join("").length;
+  } else if (tool.kind === "text") {
     chars = str(body.text, slug === "translate-document" ? 20_000 : (WRITING_MAX_CHARS[slug] ?? MAX_TEXT_CHARS), "text").length;
   } else if (tool.kind === "tts") {
     chars = str(body.text, MAX_TTS_CHARS, "script").length;
@@ -208,6 +212,55 @@ async function run(user: User, body: Body) {
   }
 }
 
+/** Subtitle lines from the request, checked: a list of short strings within the limits. */
+function subtitleLines(raw: unknown): string[] {
+  if (!Array.isArray(raw) || raw.length === 0) throw new HttpError(400, "No subtitle lines were sent.");
+  if (raw.length > SUBTITLE_MAX_LINES) throw new HttpError(413, `That's more than ${SUBTITLE_MAX_LINES} subtitle lines. Split the file and try again.`);
+  const lines = raw.map((l) => String(l ?? "").slice(0, 500));
+  if (lines.join("").length > SUBTITLE_MAX_CHARS) throw new HttpError(413, "These subtitles are too long for one go. Split the file and try again.");
+  return lines;
+}
+
+/** Translates subtitle lines in batches, keeping exactly one translation per line. */
+async function translateLines(lines: string[], target: string): Promise<string[]> {
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; i += 120) {
+    const batch = lines.slice(i, i + 120);
+    let got: string[] | null = null;
+    for (let attempt = 0; attempt < 2 && !got; attempt++) {
+      const raw = await claudeApi.claude({ model: claudeApi.MODEL_FAST(), ...claudeApi.subtitlePrompt(batch, target) });
+      try {
+        const parsed = JSON.parse(raw.replace(/^```(?:json)?|```$/g, "").trim());
+        if (Array.isArray(parsed) && parsed.length === batch.length) got = parsed.map((x) => String(x ?? ""));
+      } catch {
+        /* try once more */
+      }
+    }
+    if (!got) throw new Error("the translation came back with the wrong number of lines");
+    out.push(...got);
+  }
+  return out;
+}
+
+/** "Speaker 1: …" lines from the words, for the notes. */
+function labelledTranscript(words: { text: string; type?: string; speaker_id?: string }[], names: string[]): string {
+  const ids: string[] = [];
+  const out: string[] = [];
+  let who: string | undefined;
+  let line = "";
+  for (const w of words) {
+    if (w.type !== "spacing" && w.speaker_id && w.speaker_id !== who) {
+      if (line.trim()) out.push(line.trim());
+      who = w.speaker_id;
+      if (!ids.includes(who)) ids.push(who);
+      line = `${names[ids.indexOf(who)]?.trim() || `Speaker ${ids.indexOf(who) + 1}`}: `;
+    }
+    line += w.text;
+  }
+  if (line.trim()) out.push(line.trim());
+  return out.join("\n");
+}
+
 async function dispatch(user: User, slug: string, best: boolean, body: Body, inputPath: string | null, bytes: Uint8Array | null): Promise<Done | Started> {
   const signed = inputPath ? () => db.signedUrl("ai-inputs", inputPath, 3 * 3600) : null;
   const audio = bytes ? new Blob([bytes as BlobPart], { type: "audio/mpeg" }) : null;
@@ -246,17 +299,19 @@ async function dispatch(user: User, slug: string, best: boolean, body: Body, inp
       const mode = ["fluent", "simple", "shorter", "formal", "friendly"].includes(String(body.mode)) ? String(body.mode) : "fluent";
       return { text: await claudeApi.claude({ model: claudeApi.MODEL_FAST(), ...claudeApi.paraphrasePrompt(String(body.text), mode) }), data: { mode } };
     }
+    case "remove-music-from-video":
     case "vocal-remover": {
-      const keep = body.keep === "vocals" ? "vocals" : "music";
+      const keep = slug === "remove-music-from-video" || body.keep === "vocals" ? "vocals" : "music";
       return {
         provider: "replicate",
-        ref: await replicate.startPrediction(slug, await signed!(), {}),
+        ref: await replicate.startPrediction("vocal-remover", await signed!(), {}),
         outName: keep === "vocals" ? "vocals.mp3" : "instrumental.mp3",
         outType: "audio/mpeg",
         pick: keep === "vocals" ? "vocals" : "no_vocals",
       };
     }
     case "transcribe":
+    case "meeting-notes":
     case "auto-subtitles": {
       const speakers = Number(body.speakers);
       const r = await eleven.transcribe(audio!, {
@@ -264,7 +319,17 @@ async function dispatch(user: User, slug: string, best: boolean, body: Body, inp
         clean: body.clean === true,
         terms: eleven.cleanTerms(body.terms),
       });
-      return { text: r.text, data: { language: r.language, words: r.words } };
+      if (slug !== "meeting-notes") return { text: r.text, data: { language: r.language, words: r.words } };
+      const names = Array.isArray(body.names) ? body.names.slice(0, 10).map((n) => String(n).slice(0, 40)) : [];
+      const transcript = labelledTranscript(r.words, names) || r.text;
+      if (!transcript.trim()) throw new HttpError(400, "No speech was found in this recording.");
+      const notes = await claudeApi.claude({ model: claudeApi.MODEL_FAST(), ...claudeApi.notesPrompt(transcript.slice(0, MAX_TEXT_CHARS)) });
+      return { text: r.text, data: { language: r.language, words: r.words, notes } };
+    }
+    case "translate-subtitles": {
+      const target = str(body.target, 40, "language");
+      if (!/^[\p{L} ()\-]+$/u.test(target)) throw new HttpError(400, "Pick a language from the list.");
+      return { data: { lines: await translateLines(subtitleLines(body.lines), target), target } };
     }
     case "studio-voice": {
       if (best) return { file: { body: await eleven.isolateVoice(audio!), name: "studio-voice.mp3", type: "audio/mpeg" } };

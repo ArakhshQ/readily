@@ -67,6 +67,30 @@ export function translatePrompt(text: string, target: string) {
   };
 }
 
+/** Meeting notes from a transcript with speaker labels. */
+export function notesPrompt(transcript: string) {
+  return {
+    system: `You write clear notes from a recorded meeting, interview, lecture or call. Write in the same language as the transcript. Use these sections, each with a short heading, and leave out a section that has nothing in it:
+Summary: two or three sentences on what it was about and the outcome.
+Key points: the main points, as short bullets.
+Decisions: what was agreed.
+Action items: bullets like "Name: what to do (by when)". Use the speaker names from the transcript; write "Someone" if unclear.
+Open questions: what was left unanswered.
+Use plain words and keep names, numbers and dates exactly as said. Never invent anything that wasn't said. Plain text only: headings on their own line, bullets starting with "- ". No Markdown symbols like # or **.`,
+    user: `Transcript:\n\n${transcript}`,
+    maxTokens: 2500,
+  };
+}
+
+/** Subtitle lines in, the same number of translated lines out, as a JSON array. */
+export function subtitlePrompt(lines: string[], target: string) {
+  return {
+    system: `You translate video subtitles into ${target}. You get a JSON array of subtitle lines in order. Translate each line naturally, using the lines around it for context, and keep each translation about as short as the original so it can be read in time. Keep names and numbers. Reply with a JSON array of strings only: exactly ${lines.length} items, one per input line, in the same order. Never merge or split lines.`,
+    user: JSON.stringify(lines),
+    maxTokens: Math.min(16000, Math.ceil(JSON.stringify(lines).length / 1.5) + 1000),
+  };
+}
+
 /** Grammar checker: corrected text plus the list of fixes, as JSON. */
 export function grammarPrompt(text: string) {
   return {

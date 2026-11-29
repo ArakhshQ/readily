@@ -5,13 +5,8 @@ import { useAccess } from "../Access";
 import { Segmented } from "../Segmented";
 import { ServerTool } from "../ServerTool";
 import { baseName, formatBytes } from "@/lib/files";
+import { TRANSLATE_LANGS as LANGS } from "@/lib/languages";
 
-const LANGS = [
-  "English", "Persian", "Dari", "Pashto", "Arabic", "Urdu", "Turkish", "French", "Spanish", "German", "Italian", "Portuguese",
-  "Russian", "Ukrainian", "Chinese (Simplified)", "Chinese (Traditional)", "Japanese", "Korean", "Hindi", "Bengali", "Indonesian",
-  "Malay", "Vietnamese", "Thai", "Dutch", "Polish", "Swedish", "Norwegian", "Danish", "Finnish", "Greek", "Czech", "Romanian",
-  "Hungarian", "Hebrew", "Swahili", "Tajik", "Uzbek", "Kazakh", "Azerbaijani", "Kurdish (Sorani)", "Filipino",
-];
 
 export default function TranslateDocument() {
   const access = useAccess();

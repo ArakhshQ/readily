@@ -15,6 +15,7 @@ const CHECK: Record<InputKind, { test: (f: File) => boolean; label: string }> = 
   audio: { test: isAudio, label: "an audio file" },
   media: { test: (f) => isVideo(f) || isAudio(f), label: "a video or audio file" },
   text: { test: (f) => f.type.startsWith("text/") || /\.txt$/i.test(f.name), label: "a text file" },
+  subtitles: { test: (f) => /\.(srt|vtt)$/i.test(f.name), label: "an SRT or VTT subtitle file" },
   any: { test: (f) => isImage(f) || isPdf(f) || isHeic(f), label: "an image or PDF" },
 };
 

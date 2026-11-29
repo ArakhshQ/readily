@@ -197,6 +197,35 @@ const glyphs: Record<ToolSlug, (p: P) => React.ReactElement> = {
       <path d="M20 13a5 5 0 0 1-8.5 3.5M12 19v-2.5h2.5M13 9a5 5 0 0 1 7 1.5" />
     </Svg>
   ),
+  "passport-photo": (p) => (
+    <Svg {...p}>
+      <rect x="5" y="3" width="14" height="18" rx="2" />
+      <circle cx="12" cy="10" r="3" />
+      <path d="M7.5 18c.8-2.4 2.5-3.5 4.5-3.5s3.7 1.1 4.5 3.5" />
+    </Svg>
+  ),
+  "meeting-notes": (p) => (
+    <Svg {...p}>
+      <path d="M6 3h9l4 4v14H6z" />
+      <path d="M9 11h7M9 15h7M9 19h4" />
+      <path d="M2.5 9.5v3M4.5 8v6" />
+    </Svg>
+  ),
+  "translate-subtitles": (p) => (
+    <Svg {...p}>
+      <rect x="2" y="5" width="20" height="14" rx="2" />
+      <path d="M6 15h5M13 15h5" />
+      <path d="M6 9h4M8 9v3M13 12l2-4 2 4M13.6 11h2.8" />
+    </Svg>
+  ),
+  "remove-music-from-video": (p) => (
+    <Svg {...p}>
+      <rect x="2" y="5" width="14" height="14" rx="2" />
+      <path d="M16 10l6-3v10l-6-3" />
+      <path d="M7 15V9l5-1v6" />
+      <path d="M3 4l13 16" />
+    </Svg>
+  ),
   "vocal-remover": (p) => (
     <Svg {...p}>
       <path d="M9 18V6l10-2v12" />

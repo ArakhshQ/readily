@@ -4086,3 +4086,107 @@ select.input {
 .hero-ws a {
   font-weight: 700;
 }
+
+/* caption style preview (Auto subtitles) */
+.cap-preview {
+  display: flex;
+  justify-content: center;
+}
+.cap-phone {
+  position: relative;
+  width: 180px;
+  aspect-ratio: 9 / 16;
+  border-radius: 18px;
+  background: linear-gradient(160deg, #3c5a8f 0%, #a77e5c 55%, #2b2f45 100%);
+  box-shadow: 0 6px 20px rgb(15 27 61 / 0.2);
+  overflow: hidden;
+}
+.cap-text {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 9%;
+  text-align: center;
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.25;
+  color: #fff;
+}
+.cap-phone.middle .cap-text {
+  bottom: auto;
+  top: 52%;
+}
+.cap-text.pop {
+  font-weight: 900;
+  font-size: 17px;
+  -webkit-text-stroke: 4px #000;
+  paint-order: stroke fill;
+}
+.cap-text.pop .hi {
+  color: #ffe11a;
+}
+.cap-text.classic {
+  -webkit-text-stroke: 3px #000;
+  paint-order: stroke fill;
+}
+.cap-text.box span {
+  background: rgb(0 0 0 / 0.68);
+  padding: 1px 0;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+/* passport photo editor */
+.pp-editor {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 18px 24px;
+  align-items: start;
+}
+.pp-editor canvas {
+  display: block;
+  border-radius: 6px;
+  border: 1px solid var(--line-strong);
+  touch-action: none;
+  cursor: grab;
+  background: #fff;
+  box-shadow: 0 4px 16px rgb(15 27 61 / 0.12);
+}
+.pp-editor canvas:active {
+  cursor: grabbing;
+}
+.pp-editor canvas:focus-visible {
+  outline: 3px solid var(--cobalt);
+  outline-offset: 2px;
+}
+.pp-controls {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.pp-zoom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pp-zoom input {
+  flex: 1;
+  min-width: 0;
+}
+.pp-tips {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 14px;
+  display: grid;
+  gap: 4px;
+}
+@media (max-width: 640px) {
+  .pp-editor {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+  .pp-controls {
+    width: 100%;
+  }
+}

@@ -44,7 +44,17 @@ export const SERVER_TOOLS: Record<string, ServerTool> = {
   "grammar-checker": { level: 1, kind: "text", credits: 1 },
   paraphraser: { level: 1, kind: "text", credits: 1 },
   "vocal-remover": { level: 2, kind: "audio", credits: 2, maxMinutes: 10 },
+  // Transcription per minute, plus the notes (see creditsFor).
+  "meeting-notes": { level: 1, kind: "audio", credits: 1, maxMinutes: 60 },
+  // The vocal remover's voices-only track, put back on the video in the browser.
+  "remove-music-from-video": { level: 2, kind: "audio", credits: 2, maxMinutes: 10 },
+  // Per 2,500 characters of subtitle text, like the writing tools.
+  "translate-subtitles": { level: 1, kind: "text", credits: 1 },
 };
+
+/** Subtitle translation: most lines and characters in one request. */
+export const SUBTITLE_MAX_LINES = 3000;
+export const SUBTITLE_MAX_CHARS = 60_000;
 
 /** Characters per credit for summaries and questions (about 40 pages). */
 export const TEXT_CHARS_PER_CREDIT = 100_000;
@@ -76,11 +86,17 @@ export function creditsFor(slug: string, best: boolean, measure: { minutes?: num
       return Math.max(1, Math.ceil((measure.chars ?? 0) / 1000)) * per;
     case "grammar-checker":
     case "paraphraser":
+    case "translate-subtitles":
       return Math.max(1, Math.ceil((measure.chars ?? 0) / WRITING_CHARS_PER_CREDIT)) * per;
     case "assistant":
       return 0;
     case "photo-to-video":
       return Math.round(per * (measure.factor ?? 1));
+    case "meeting-notes": {
+      // Transcription, plus the notes: 1 credit per started 10 minutes, at least 2.
+      const min = Math.max(1, Math.ceil(measure.minutes ?? 0));
+      return min * per + Math.max(2, Math.ceil(min / 10));
+    }
     default:
       if (t.kind === "audio" || t.kind === "video") return Math.max(1, Math.ceil(measure.minutes ?? 0)) * per;
       return per;

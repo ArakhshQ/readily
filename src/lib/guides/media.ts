@@ -304,8 +304,10 @@ export const MEDIA_GUIDES: Guides = {
     howTo: "How to add subtitles to a video automatically",
     steps: [
       "Drop one video into the box above.",
-      "Start. Only the sound is sent for transcription; the picture stays on your device.",
-      "Download the subtitles as SRT or VTT, or an MP4 with the subtitles included.",
+      "Choose the caption style: Highlight words, Classic, Dark box, or a track viewers switch on. The preview shows how it looks.",
+      "Choose the position and, if you like, a language to translate the subtitles into.",
+      "Start. Only the sound is sent for transcription; the captions are drawn on your device.",
+      "Download the captioned MP4, and the SRT and VTT files.",
     ],
     sections: [
       {
@@ -605,6 +607,92 @@ export const MEDIA_GUIDES: Guides = {
         p: [
           "Use your own photos or photos you have the rights to. Don't make clips that show real people doing or saying things they didn't.",
         ],
+      },
+    ],
+  },
+
+  "meeting-notes": {
+    howTo: "How to turn a meeting recording into notes",
+    steps: [
+      "Record the meeting, class or call with your phone or with Zoom, Teams or Meet's own recorder.",
+      "Drop the recording into the box above (audio or video, up to 60 minutes).",
+      "Say how many people speak and, if you like, type their names, so action items show who does what.",
+      "Start. You get the notes first, then the full transcript, as text and a Word document.",
+    ],
+    sections: [
+      {
+        h: "What the notes contain",
+        list: [
+          "A short summary: what it was about and how it ended",
+          "Key points, as short bullets",
+          "Decisions that were made",
+          "Action items, with the person and the deadline when they were said",
+          "Open questions to follow up on",
+        ],
+        p: ["The notes are written in the language of the meeting, and only from what was said: nothing is made up. The full transcript with speaker labels comes with them, so every point can be checked."],
+      },
+      {
+        h: "Good for",
+        list: [
+          "Team meetings and client calls, so nobody has to take minutes",
+          "Interviews for research, journalism or hiring",
+          "Lectures and classes, as study notes",
+          "Voice memos with ideas and to-dos",
+        ],
+        p: [],
+      },
+      {
+        h: "Private by design",
+        p: ["Nothing joins your call. Only the sound of the recording is sent, as a compact audio file made on your device, and it's deleted after processing. Nothing is used to train AI."],
+      },
+    ],
+  },
+
+  "translate-subtitles": {
+    howTo: "How to translate an SRT subtitle file",
+    steps: [
+      "Drop one SRT or VTT file into the box above.",
+      "Pick the language to translate into. The cost is shown before you start.",
+      "Start. The lines are translated together, so the meaning carries from one line to the next.",
+      "Download the translated SRT and VTT. Every line keeps its exact timing.",
+    ],
+    sections: [
+      {
+        h: "Timing stays exactly the same",
+        p: [
+          "Each subtitle line is translated on its own and keeps its start and end time, so the translation stays in sync with the video. Translations are kept about as short as the original, so they can be read in time.",
+          "Upload the result to YouTube as a new subtitle language, load it in VLC or another player, or import it into Premiere, DaVinci Resolve or CapCut.",
+        ],
+      },
+      {
+        h: "No subtitles yet?",
+        p: ["Auto subtitles writes subtitles from the speech in your video and can translate them in the same step, or burn them into the picture."],
+      },
+    ],
+    faq: [{ q: "Which languages are supported?", a: "Over 40, including English, Spanish, French, German, Arabic, Persian, Dari, Pashto, Urdu, Hindi, Turkish, Chinese, Japanese and Korean." }],
+  },
+
+  "remove-music-from-video": {
+    howTo: "How to remove background music from a video",
+    steps: [
+      "Drop one video into the box above (up to 10 minutes).",
+      "Start. The AI separates the voices from the music.",
+      "Download the same video with only the voices, and the voices as an MP3 if you need them.",
+    ],
+    sections: [
+      {
+        h: "Why remove the music",
+        list: [
+          "Re-use a clip with your own music, or none",
+          "Avoid copyright claims for a song playing in the background",
+          "Make speech clearer in interviews, vlogs and lectures",
+          "Prepare a video for dubbing or translation",
+        ],
+        p: ["The picture is copied as it is, so the video quality doesn't change. Only the sound is replaced."],
+      },
+      {
+        h: "Music or noise?",
+        p: ["This tool removes music. If the problem is wind, traffic or hum, use the Voice noise remover instead; for both, run this first and then the noise remover."],
       },
     ],
   },
