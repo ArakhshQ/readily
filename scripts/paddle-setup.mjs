@@ -126,7 +126,9 @@ if (hook) {
   console.log(`\n  created webhook ${hookUrl}`);
 }
 if (!hook.endpoint_secret_key) {
+  // Without it every payment notification would be rejected, so stop here.
   console.error("Paddle didn't return the webhook's secret key. Open Paddle > Developer tools > Notifications, copy the secret, and save it as PADDLE_WEBHOOK_SECRET.");
+  process.exit(1);
 } else {
   secrets.PADDLE_WEBHOOK_SECRET = hook.endpoint_secret_key;
 }

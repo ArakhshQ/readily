@@ -2,7 +2,7 @@
 // Every notification is checked against PADDLE_WEBHOOK_SECRET before anything happens.
 // Deploy without the login check (Paddle signs its requests instead):
 //   supabase functions deploy paddle-webhook --no-verify-jwt
-import { env } from "../_shared/http.ts";
+import { HttpError, env } from "../_shared/http.ts";
 import * as db from "../_shared/db.ts";
 import { describe, paddle, verifySignature, type Subscription } from "../_shared/paddle.ts";
 
@@ -64,10 +64,14 @@ Deno.serve(async (req) => {
   if (!event.event_id || !event.event_type) return new Response("not an event", { status: 400 });
 
   // Each notification is applied once, even if Paddle sends it again.
+  // Only a "this event is already saved" answer means it was handled; any other database
+  // problem returns an error so Paddle tries again later instead of the event being lost.
   try {
     await db.insert("billing_events", { id: event.event_id, type: event.event_type });
-  } catch {
-    return new Response("already handled", { status: 200 });
+  } catch (e) {
+    if (e instanceof HttpError && e.status === 409) return new Response("already handled", { status: 200 });
+    console.error(e);
+    return new Response("database unavailable, retry", { status: 503 });
   }
 
   try {

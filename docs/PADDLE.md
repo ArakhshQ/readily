@@ -17,8 +17,9 @@ and pays the business out. Readily never sees card or PayPal details.
 1. Search "Gewerbeanmeldung online" plus the city name, and register:
    - Rechtsform: **Einzelunternehmen** (choose *Nebengewerbe* if there's another main job).
    - Tätigkeit: *Betrieb einer Website mit Online-Software-Diensten (Datei- und KI-Tools) im Abonnement*.
-2. Fill in the **Fragebogen zur steuerlichen Erfassung** on ELSTER and choose the
-   **Kleinunternehmerregelung (§ 19 UStG)**. The tax office sends a Steuernummer.
+2. Fill in the **Fragebogen zur steuerlichen Erfassung** on ELSTER. Whether to choose the
+   **Kleinunternehmerregelung (§ 19 UStG)** is a tax decision: check it with the Finanzamt or a
+   Steuerberater. The tax office sends a Steuernummer.
 
 Do this **before** the first sale.
 
@@ -29,6 +30,13 @@ Do this **before** the first sale.
 2. Turn on **two-factor login** (account menu, then Security).
 3. Complete **verification**: identity (photo ID) and the payout bank account.
    Paddle also reviews the website (step 5).
+4. Be accurate about who runs the business: the partner owns and operates it, and a developer
+   (based outside Paddle's supported countries) builds the website. If Paddle asks, say so.
+5. **Tell Paddle about the AI tools up front.** Paddle prohibits face swaps, deepfakes and voice
+   impersonation, and reviews tools that show human faces more closely. List: voice changer
+   (library voices only), AI dubbing (keeps a voice like the speaker's, with consent), photo to
+   video and AI photo editor (consent checkbox for people shown). If Paddle objects to one, it
+   can be removed from the paid plans.
 
 ## 3. Business details on the website (owner, 5 minutes)
 
@@ -40,6 +48,7 @@ Environment**, add:
 | `NEXT_PUBLIC_BUSINESS_NAME` | the partner's full name (as on the Gewerbe) |
 | `NEXT_PUBLIC_BUSINESS_ADDRESS` | address lines separated by `;`, e.g. `Musterstr. 1; 10115 Berlin; Deutschland` |
 | `NEXT_PUBLIC_CONTACT_EMAIL` | `support@readilytools.com` (already set) |
+| `NEXT_PUBLIC_SUPABASE_REGION` | from Supabase > Project Settings > General, e.g. `European Union (Frankfurt)` |
 
 **Save, rebuild and deploy.** Check `readilytools.com/impressum/`. A paid business-address
 service can be used instead of a home address.
@@ -108,8 +117,9 @@ It's safe to run again. Then run **Actions > Deploy AI server > Run workflow** o
    PayPal.
 2. You should land on "Welcome to Basic" within seconds, and the dashboard should show 200 credits.
 3. Dashboard > **Manage billing** opens Paddle's page: check that cancelling works.
-4. Partner: in Paddle, **Transactions**, open the payment and **refund** it. Readily switches
-   back to Free when the subscription ends.
+4. Partner: in Paddle, **Transactions**, open the payment and **refund** it, then open
+   **Subscriptions** and **cancel** it (a refund alone doesn't stop the subscription). Readily
+   switches back to Free when the subscription ends.
 5. Admin page: the user now shows as paid while active. Email the waitlist (Download CSV).
 
 ---

@@ -9,7 +9,8 @@ const headers = (extra: Record<string, string> = {}) => ({ apikey: key(), Author
 async function check(res: Response, what: string) {
   if (res.ok) return res;
   const text = await res.text().catch(() => "");
-  throw new HttpError(res.status === 404 ? 404 : 502, `${what} failed: ${text.slice(0, 300)}`);
+  // 409 = the row already exists (a unique key), which callers sometimes expect.
+  throw new HttpError(res.status === 404 || res.status === 409 ? res.status : 502, `${what} failed: ${text.slice(0, 300)}`);
 }
 
 /** The signed-in user behind a request's bearer token. */

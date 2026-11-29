@@ -19,6 +19,7 @@ export const state = {
   subscriptions: new Map<string, Row>(),
   rpcs: [] as { fn: string; args: Row }[],
   paddleBodies: [] as { path: string; body: Row }[],
+  dbDown: false,
 };
 
 export function reset() {
@@ -28,6 +29,7 @@ export function reset() {
   state.credit_events = [];
   state.billing_events = [];
   state.paddleBodies = [];
+  state.dbDown = false;
   state.storage.clear();
   state.calls = [];
   state.replicateStatus = "processing";
@@ -141,6 +143,7 @@ export async function mockFetch(input: string | URL | Request, init: RequestInit
       if (method === "GET") return ok(filter(table, url.searchParams));
       if (method === "POST") {
         const row = JSON.parse(await bodyText());
+        if (rest[2] === "billing_events" && state.dbDown) return ok({ message: "connection lost" }, 503);
         if (rest[2] === "billing_events" && table.some((r) => r.id === row.id)) return ok({ message: "duplicate key" }, 409);
         const full = { id: row.id ?? crypto.randomUUID(), created_at: new Date().toISOString(), output: null, output_path: null, ...row };
         table.push(full);

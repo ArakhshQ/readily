@@ -676,7 +676,7 @@ export const PRO_TOOLS: Tool[] = [
     consent: "This is my own recording, or I have permission from the speaker, and I won't use the result to impersonate anyone or mislead people.",
     credits: 30,
     unit: "minute",
-    keywords: ["voice changer", "change voice", "speech to speech", "ai voice changer", "voice swap", "voice changer online", "change voice in audio"],
+    keywords: ["voice changer", "change voice", "speech to speech", "ai voice changer", "voice changer online", "change voice in audio"],
     accept: MEDIA,
     acceptLabel: "one audio or video file",
     multiple: false,

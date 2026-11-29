@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 const PROCESSORS = [
   ["Render", "Hosts the website.", "United States"],
-  ["Supabase", "Accounts, saved files, history, AI job records and temporary AI files.", "United States / your project's region"],
+  ["Supabase", "Accounts, saved files, history, AI job records and temporary AI files.", SITE.dataRegion || "The region of our Supabase project"],
   ["Brevo", "Account emails such as sign-up confirmation and password resets.", "European Union"],
   ["Paddle (Paddle.com Market Ltd)", "Our reseller and merchant of record: checkout, payments, sales tax and VAT, invoices and subscriptions. Readily never receives your card or PayPal details.", "United Kingdom / worldwide"],
   ["Anthropic (Claude)", "Text AI: summaries, questions about documents, translation and plain-words commands.", "United States"],

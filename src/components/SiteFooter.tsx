@@ -51,11 +51,9 @@ export function SiteFooter() {
               <li>
                 <Link href="/refunds/">Refunds</Link>
               </li>
-              {SITE.businessName && (
-                <li>
-                  <Link href="/impressum/">Impressum</Link>
-                </li>
-              )}
+              <li>
+                <Link href="/impressum/">Impressum</Link>
+              </li>
               <li>
                 <FooterFeedback />
               </li>

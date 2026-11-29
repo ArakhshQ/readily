@@ -9,6 +9,9 @@ export const SITE = {
   contactEmail: process.env.NEXT_PUBLIC_CONTACT_EMAIL || "",
   // The business behind Readily (Impressum, terms, privacy). Set on Render.
   businessName: (process.env.NEXT_PUBLIC_BUSINESS_NAME || "").trim(),
+  // Where the Supabase project (accounts, saved files) is hosted, e.g. "European Union (Frankfurt)".
+  // Copy it from Supabase > Project Settings > General and set NEXT_PUBLIC_SUPABASE_REGION on Render.
+  dataRegion: (process.env.NEXT_PUBLIC_SUPABASE_REGION || "").trim(),
   businessAddress: (process.env.NEXT_PUBLIC_BUSINESS_ADDRESS || "")
     .split(";")
     .map((l) => l.trim())

@@ -160,3 +160,15 @@ Deno.test("webhook: switching plans mid-month adds only the extra credits for th
   assertEquals(await hook("subscription.updated", sub({ items: [{ price: { id: "pri_basic_m" } }] })), 200);
   assertEquals(state.profiles[0].credits, 200, "a downgrade never adds credits");
 });
+
+Deno.test("webhook: a database outage asks Paddle to retry; a repeat is acknowledged once saved", async () => {
+  reset();
+  user(UA);
+  state.dbDown = true;
+  assertEquals(await hook("subscription.created", sub(), { id: "evt_outage" }), 503);
+  assertEquals(state.billing_events.length, 0);
+  state.dbDown = false;
+  assertEquals(await hook("subscription.created", sub(), { id: "evt_outage" }), 200);
+  assertEquals(state.profiles[0].plan, "pro");
+  assertEquals(await hook("subscription.created", sub(), { id: "evt_outage" }), 200, "the duplicate is acknowledged");
+});
