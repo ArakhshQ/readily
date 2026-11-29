@@ -14,7 +14,9 @@ import { PlanTag } from "../PlanTag";
 import { RUNNERS } from "../ToolRunner";
 import { EmbedContext, type Embed } from "@/lib/embed";
 import { downloadBlob, formatBytes, formatTime, isAudio, isImage, isPdf, type Output } from "@/lib/files";
-import { blobToFile, setHandoff, takeHandoff } from "@/lib/handoff";
+import { blobToFile, setAskText, setHandoff, takeHandoff } from "@/lib/handoff";
+import { ASK_EXAMPLES } from "@/lib/ask-examples";
+import { AskBar } from "../ToolArea";
 import { TOOL_BY_SLUG, toolLevel, type ToolSlug } from "@/lib/tools";
 
 export type Kind = "image" | "pdf" | "video" | "audio";
@@ -248,6 +250,14 @@ export function FileWorkspace() {
           </div>
         ) : (
           <>
+            <AskBar
+              label={`Describe what to do with this ${KIND_NAME[kind]}`}
+              examples={ASK_EXAMPLES[kind].slice(0, 2)}
+              onAsk={(text) => {
+                setAskText(text, "Workspace");
+                openTool("assistant");
+              }}
+            />
             <ToolGroup title={`Edit your ${KIND_NAME[kind]}`} sub="Free, on your device" list={editList} onPick={openTool} />
             <ToolGroup title="AI tools" sub="Free try with a free account" list={tools.ai} onPick={openTool} />
             <p className="hint ws-more">

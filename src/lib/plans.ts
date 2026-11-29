@@ -1,4 +1,4 @@
-// Readily plans. The 20 everyday tools are free without an account. Paid plans add
+// Readily plans. The 24 everyday tools are free without an account. Paid plans add
 // higher-quality tools and AI, paid for with monthly credits. Checkout opens when
 // payments are connected; until then paid plans collect a waitlist.
 //
@@ -48,16 +48,17 @@ export const PLANS: Plan[] = [
     period: "forever",
     tagline: "All everyday tools, no account needed.",
     credits: TRIAL_CREDITS,
-    commands: 0,
+    commands: 10,
     level: 0,
     storageBytes: 20 * MB,
     historyDays: 30,
     waitlist: false,
     highlights: [
-      "All 20 everyday PDF, image, video and audio tools",
+      "All 24 everyday PDF, image, video and audio tools",
       "Unlimited, no watermarks, files stay on your device",
       "Free account: 30 days of history and 20 MB of saved files",
       "Free account: try every Basic and Pro tool once, plus 20 AI credits",
+      "Free account: Do it for me, 10 requests a month",
     ],
   },
   {
@@ -68,7 +69,7 @@ export const PLANS: Plan[] = [
     period: "per month",
     tagline: "Better results on everyday files.",
     credits: 200,
-    commands: 0,
+    commands: 100,
     level: 1,
     storageBytes: 2 * GB,
     historyDays: 0,
@@ -80,6 +81,7 @@ export const PLANS: Plan[] = [
       "Remove silences from recordings and videos",
       "AI summaries and questions for PDFs, transcription",
       "200 AI credits a month",
+      "Do it for me: 100 requests a month",
       "2 GB of saved files, full history",
     ],
   },
@@ -102,7 +104,7 @@ export const PLANS: Plan[] = [
       "Studio voice enhancer and auto subtitles",
       "Translate whole documents",
       "Restore and colorize old photos, HD photo upscaling",
-      "Plain-words commands: describe the result, Readily does the steps",
+      "Do it for me: 300 requests a month, including AI steps",
       "700 AI credits a month",
       "10 GB of saved files",
     ],
@@ -128,6 +130,7 @@ export const PLANS: Plan[] = [
       "Photo to video, AI photo editor, product backgrounds",
       "Best-quality translation",
       "2,000 AI credits a month",
+      "Do it for me: 1,000 requests a month",
       "25 GB of saved files",
     ],
   },
@@ -161,7 +164,7 @@ export interface PaidTool {
   capped?: boolean;
 }
 
-export const PAID_TOOLS: PaidTool[] = TOOLS.filter((t) => (t.level ?? 0) > 0).flatMap((t) => {
+export const PAID_TOOLS: PaidTool[] = TOOLS.filter((t) => (t.level ?? 0) > 0 || t.capped).flatMap((t) => {
   const row: PaidTool = {
     slug: t.slug,
     name: t.name,
@@ -184,6 +187,7 @@ function amount(n: number, unit: string): string {
 
 /** What one plan gets of one tool: "Unlimited", a monthly amount, a trial, or "—". */
 export function allowance(tool: PaidTool, plan: Plan): string {
+  if (tool.capped) return plan.commands ? `${amount(plan.commands, tool.unit)}\u00a0/mo` : "—";
   if (plan.id === "free") {
     if (tool.level > 2) return "—";
     if (tool.capped) return "3 tries";

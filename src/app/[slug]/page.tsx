@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Lock, ToolGlyph } from "@/components/Icons";
-import { ToolRunner } from "@/components/ToolRunner";
+import { ToolArea } from "@/components/ToolArea";
 import { SITE } from "@/lib/site";
 import { guideFor } from "@/lib/guides";
 import { CATEGORIES, TOOLS, TOOL_BY_SLUG, type ToolSlug } from "@/lib/tools";
@@ -14,7 +14,7 @@ const PLAN_PRICE: Record<number, string> = { 1: "4.99", 2: "11.99", 3: "29.99" }
 const SERVER_NOTE: Partial<Record<string, string>> = {
   pdf: "Only the document's text is sent to Readily's AI, processed privately and never used for training.",
   text: "Your text is processed privately by Readily's AI and never used for training.",
-  any: "Only your instruction and file names go to the AI. Your files are processed on your device.",
+  any: "To plan, only your request and file names go to the AI. Free steps run on your device; only AI steps upload a file.",
 };
 
 export function generateStaticParams() {
@@ -102,7 +102,7 @@ export default async function ToolPage({ params }: Params) {
           )}
         </div>
 
-        <ToolRunner slug={tool.slug} />
+        <ToolArea slug={tool.slug} />
 
         {guide && (
           <article className="guide" aria-label={`About ${tool.name}`}>

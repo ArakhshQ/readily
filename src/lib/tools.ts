@@ -65,7 +65,7 @@ export type ToolSlug =
 export type Category = "pdf" | "image" | "video" | "audio" | "text";
 
 /** What kind of file a tool takes in. */
-export type InputKind = "image" | "pdf" | "image-pdf" | "heic" | "video" | "audio" | "media" | "text" | "subtitles" | "any";
+export type InputKind = "image" | "pdf" | "image-pdf" | "heic" | "video" | "audio" | "media" | "text" | "subtitles" | "any" | "all";
 
 /** 0 = free for everyone; 1 Basic; 2 Pro; 3 Premium. */
 export type ToolLevel = 0 | 1 | 2 | 3;

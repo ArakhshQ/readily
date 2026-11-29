@@ -8,7 +8,6 @@ import * as db from "../_shared/db.ts";
 import { imageSize, mp3Duration, mp4Duration } from "../_shared/media.ts";
 import {
   COMMANDS,
-  COMMAND_TRIES,
   MAX_TEXT_CHARS,
   WRITING_MAX_CHARS,
   MAX_TTS_CHARS,
@@ -375,15 +374,24 @@ async function dispatch(user: User, slug: string, best: boolean, body: Body, inp
 
 async function runAssistant(user: User, plan: Plan, body: Body) {
   const text = str(body.text, 1000, "request");
-  const files = Array.isArray(body.files) ? (body.files as { name: string; type: string; size: number }[]) : [];
-  const pro = PLAN_LEVEL[plan] >= 2;
-  const since = pro ? new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString() : "1970-01-01T00:00:00Z";
+  const files = (Array.isArray(body.files) ? body.files : []).slice(0, 30).map((f) => {
+    const x = (f ?? {}) as Record<string, unknown>;
+    return {
+      name: String(x.name ?? "").slice(0, 120),
+      type: String(x.type ?? "").slice(0, 60),
+      size: Number(x.size) || 0,
+      ...(Number(x.minutes) > 0 ? { minutes: Math.round(Number(x.minutes) * 10) / 10 } : {}),
+      ...(Number(x.pages) > 0 ? { pages: Number(x.pages) } : {}),
+    };
+  });
+  const context = typeof body.context === "string" ? body.context.slice(0, 60) : undefined;
+  const since = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)).toISOString();
   const used = await db.select<{ id: string }>("ai_jobs", `select=id&user_id=eq.${user.id}&tool=eq.assistant&status=eq.succeeded&created_at=gte.${since}`);
-  const limit = pro ? COMMANDS[plan] : COMMAND_TRIES;
+  const limit = COMMANDS[plan];
   if (used.length >= limit) {
-    throw new HttpError(403, pro ? "You've used this month's commands. They refresh next month." : "You've used your 3 free tries. Upgrade to Pro to keep using commands.");
+    throw new HttpError(403, plan === "premium" ? "You've used this month's requests. They refresh on the 1st." : `You've used this month's ${limit} requests. Upgrade for more, or use the tools directly.`);
   }
-  const p = claudeApi.assistantPrompt(text, files);
+  const p = claudeApi.assistantPrompt(text, files, context);
   const raw = await claudeApi.claude({ model: claudeApi.MODEL_FAST(), ...p });
   let parsed: { steps?: unknown[]; reply?: string };
   try {

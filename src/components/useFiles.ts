@@ -17,7 +17,17 @@ const CHECK: Record<InputKind, { test: (f: File) => boolean; label: string }> = 
   text: { test: (f) => f.type.startsWith("text/") || /\.txt$/i.test(f.name), label: "a text file" },
   subtitles: { test: (f) => /\.(srt|vtt)$/i.test(f.name), label: "an SRT or VTT subtitle file" },
   any: { test: (f) => isImage(f) || isPdf(f) || isHeic(f), label: "an image or PDF" },
+  all: {
+    test: (f) => isImage(f) || isPdf(f) || isHeic(f) || isVideo(f) || isAudio(f) || /\.(srt|vtt|txt)$/i.test(f.name) || f.type.startsWith("text/"),
+    label: "a file Readily can work with",
+  },
 };
+
+// The files open in the tool on this page, so "Describe what you need" can take them along.
+let current: File[] = [];
+export function currentFiles(): File[] {
+  return current;
+}
 
 let counter = 0;
 const newId = () => `f${Date.now().toString(36)}${(counter++).toString(36)}`;
@@ -55,6 +65,13 @@ export function useFiles(kind: InputKind, multiple: boolean) {
     const handed = takeHandoff();
     if (handed.length) add(handed);
   }, [add]);
+
+  useEffect(() => {
+    current = items.map((i) => i.file);
+    return () => {
+      current = [];
+    };
+  }, [items]);
 
   const setDetail = useCallback((id: string, detail: string) => {
     setItems((prev) => prev.map((it) => (it.id === id ? { ...it, detail } : it)));

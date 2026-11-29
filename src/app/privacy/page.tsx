@@ -30,7 +30,7 @@ export default function Privacy() {
 
       <h2>1. Tools that run on your device</h2>
       <p>
-        The 20 everyday tools and the on-device Basic tools (voice noise remover, background remover, photo upscaler, object eraser, searchable
+        The everyday tools and the on-device Basic tools (voice noise remover, background remover, photo upscaler, object eraser, searchable
         scans, protect and unlock PDF, remove silences and PDF to Word) run entirely in your web browser. Your file is read and processed on your
         device and is never sent to us. To make these tools work, your browser downloads Readily&apos;s own code and AI models; some language
         data for text recognition is downloaded from the public tessdata mirror on jsDelivr. These downloads contain no information about your

@@ -34,7 +34,7 @@ export function ResultPanel({ tool, outputs, zipName, next, onRestart }: Props) 
   const [copied, setCopied] = useState(false);
   const embed = useEmbed();
   const handed = useRef(false);
-  const server = TOOL_BY_SLUG[tool]?.engine === "server";
+  const server = tool === "assistant" ? outputs.some((o) => o.uploaded) : TOOL_BY_SLUG[tool]?.engine === "server";
 
   useEffect(() => {
     ref.current?.focus();

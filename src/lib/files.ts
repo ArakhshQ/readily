@@ -9,6 +9,8 @@ export interface Output {
   note?: string;
   /** Text to show inline (for example OCR results), with a copy button. */
   preview?: string;
+  /** Set when a file went to Readily's AI servers on the way (used by "Do it for me"). */
+  uploaded?: boolean;
 }
 
 export const MAX_FILE_BYTES = 200 * 1024 * 1024; // 200 MB per file, a safety limit for phones

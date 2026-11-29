@@ -3,7 +3,6 @@
 // Translates an SRT or VTT file line by line, keeping every timing exactly.
 import { useState } from "react";
 import { ServerTool } from "../ServerTool";
-import { baseName, formatBytes } from "@/lib/files";
 import { TRANSLATE_LANGS } from "@/lib/languages";
 
 export default function TranslateSubtitles() {
@@ -37,23 +36,8 @@ export default function TranslateSubtitles() {
         </div>
       }
       work={async (file, _m, report) => {
-        const { parseSubtitles, translateLines, toSrt, toVtt } = await import("@/lib/ai-tools");
-        const cues = parseSubtitles(await file.text());
-        report(0.05, "Reading the subtitles");
-        const tr = await translateLines(cues.map((c) => c.text), target, (p, l) => report(0.05 + p * 0.9, l), `Translating ${cues.length} lines into ${target}`);
-        const out = cues.map((c, i) => ({ ...c, text: tr.lines[i] }));
-        const base = `${baseName(file.name)} (${target})`;
-        const used = tr.res.reduce((n, r) => n + (r.credits_used ?? 0), 0);
-        const left = tr.res.at(-1)?.credits_left;
-        const credits = `${used} ${used === 1 ? "credit" : "credits"} used${left !== undefined ? `, ${left.toLocaleString("en-US")} left` : ""}`;
-        const srt = new Blob([toSrt(out)], { type: "application/x-subrip" });
-        const vtt = new Blob([toVtt(out)], { type: "text/vtt" });
-        const vttFirst = /\.vtt$/i.test(file.name);
-        const files = [
-          { blob: srt, name: `${base}.srt`, checks: [`${out.length} lines in ${target}`, "Same timings", "SRT for YouTube, players and editors", credits, formatBytes(srt.size)], preview: out.slice(0, 8).map((c) => c.text).join("\n") },
-          { blob: vtt, name: `${base}.vtt`, checks: [`${out.length} lines in ${target}`, "VTT for the web", formatBytes(vtt.size)] },
-        ];
-        return { res: tr.res.at(-1), outputs: vttFirst ? files.reverse() : files };
+        const { translateSubtitleFile } = await import("@/lib/ai-ops");
+        return translateSubtitleFile(file, target, report);
       }}
       next={["auto-subtitles", "ai-dubbing"]}
     />

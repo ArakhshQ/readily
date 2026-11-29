@@ -2,6 +2,40 @@ import type { Guides } from "./types";
 
 // Written guides for the PDF tools. Plain words, specific to each tool, no filler.
 export const PDF_GUIDES: Guides = {
+  assistant: {
+    howTo: "How to get a file done by describing it",
+    steps: [
+      "Add your files: photos, PDFs, videos, audio or subtitles. You can also type the request first, on any tool page or in the Workspace.",
+      "Say what you need in plain words, in any language, like \u201cthese scans as one PDF under 2 MB\u201d or \u201cadd TikTok captions and make it vertical\u201d.",
+      "Check the plan: each step, whether it's free or uses AI credits, and the total before anything runs.",
+      "Press Run. Free steps happen on your device; AI steps run like on their own pages. Download the result, or keep going in the Workspace.",
+    ],
+    sections: [
+      {
+        h: "One request instead of five tools",
+        p: [
+          "Most jobs need more than one tool: convert, then join, then compress to fit an upload limit. Do it for me works out the steps and their order from what you describe, and runs them one after the other with Readily's own tools.",
+          "If something essential is missing, like which language to translate into, it asks one short question instead of guessing.",
+        ],
+        list: [
+          "PDFs: join, split, compress to a size, number pages, watermark, rotate, PDF to Word, translate, summarize",
+          "Photos: resize, compress, convert, iPhone HEIC to JPG, remove the background, upscale, restore, colorize, AI edits",
+          "Video: trim, compress, make vertical, join clips, captions, remove music, remove pauses, to MP3",
+          "Audio: transcribe with speakers, meeting notes, remove noise and pauses, convert, cut",
+        ],
+      },
+      {
+        h: "What it costs",
+        p: [
+          "A free account gets 10 requests a month, Basic 100, Pro 300 and Premium 1,000. The steps themselves cost the same as on their own pages: free tools stay free, and AI steps use credits, shown in the plan before you run it.",
+        ],
+      },
+    ],
+    faq: [
+      { q: "Can I write my request in another language?", a: "Yes. Write it in your own language and the reply comes back in it too." },
+      { q: "What if it plans the wrong steps?", a: "Nothing runs until you press Run. Change the wording and plan again, or open the tools yourself from the links in the plan." },
+    ],
+  },
   "jpg-to-pdf": {
     howTo: "How to convert JPG images to PDF",
     steps: [
@@ -528,30 +562,6 @@ export const PDF_GUIDES: Guides = {
         h: "Official documents",
         p: [
           "AI translation is excellent for understanding a document and for everyday use. Visa offices and courts often require a certified translator; check before submitting.",
-        ],
-      },
-    ],
-  },
-
-  assistant: {
-    howTo: "How to get a file done by describing it",
-    steps: [
-      "Add your files.",
-      "Describe the result in plain words, for example “these scans as one PDF under 2 MB” or “resize these photos to 1080 pixels wide”.",
-      "Check the steps Readily plans, then run them. The work happens on your device.",
-      "Download the finished file.",
-    ],
-    sections: [
-      {
-        h: "What it can do",
-        p: [
-          "The assistant combines Readily's PDF and image tools for you: merging, converting, compressing to a size, resizing, splitting and rotating. It is useful when a task takes several tools in a row and you'd rather not work out the order.",
-        ],
-      },
-      {
-        h: "Private by design",
-        p: [
-          "Only your instruction and the names and sizes of your files are sent to the AI, which plans the steps. The files themselves are processed on your device.",
         ],
       },
     ],

@@ -4190,3 +4190,125 @@ select.input {
     width: 100%;
   }
 }
+
+/* Do it for me */
+.ask-reply {
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--cobalt-wash);
+  color: var(--ink);
+}
+.step-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+.step-badge.free {
+  background: var(--teal-wash);
+  color: var(--teal);
+}
+.step-badge.ai {
+  background: var(--cobalt-wash);
+  color: var(--cobalt);
+}
+.step-badge.paid {
+  background: #fff1d6;
+  color: #7a4b00;
+}
+.ask-total {
+  font-size: 15px;
+}
+
+/* Readily vs separate apps */
+.alt-table {
+  min-width: 620px;
+}
+.alt-table tbody th {
+  width: 44%;
+}
+.alt-table tbody th a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+}
+.alt-table tr.alt-total th,
+.alt-table tr.alt-total td {
+  background: var(--cobalt-wash);
+  color: var(--ink);
+  font-weight: 700;
+  border-bottom: 0;
+}
+.alt-table tr.alt-total strong {
+  color: var(--cobalt);
+}
+.alt-note {
+  margin: 12px 0 0;
+  max-width: 760px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* "Describe what you need" above every tool and in the Workspace */
+.ask-bar {
+  margin: 0 0 18px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--cobalt-wash);
+}
+.ask-bar-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 8px;
+}
+.ask-spark {
+  color: var(--cobalt);
+}
+.ask-bar-row {
+  display: flex;
+  gap: 10px;
+}
+.ask-bar-row .input {
+  flex: 1;
+  min-width: 0;
+  background: var(--white);
+}
+.ask-bar-row .btn {
+  flex: none;
+}
+.ask-bar .hint {
+  margin: 8px 0 0;
+}
+.ask-swap > .btn {
+  margin-bottom: 10px;
+}
+.ws-dock .ask-bar {
+  margin-bottom: 22px;
+}
+@media (max-width: 560px) {
+  .ask-bar {
+    padding: 12px;
+  }
+  .ask-bar-row {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .ask-bar-row .input {
+    flex: none;
+  }
+  .ask-bar-row .btn {
+    width: 100%;
+  }
+  .ask-bar .hint {
+    display: none;
+  }
+}

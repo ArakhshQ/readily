@@ -3,8 +3,8 @@
 export type Plan = "free" | "basic" | "pro" | "premium";
 export const PLAN_LEVEL: Record<Plan, number> = { free: 0, basic: 1, pro: 2, premium: 3 };
 /** Plain-words commands per month; accounts below Pro get 3 tries in total. */
-export const COMMANDS: Record<Plan, number> = { free: 0, basic: 0, pro: 300, premium: 1000 };
-export const COMMAND_TRIES = 3;
+/** "Do it for me" requests per month, by plan. */
+export const COMMANDS: Record<Plan, number> = { free: 10, basic: 100, pro: 300, premium: 1000 };
 
 export type Kind = "text" | "audio" | "video" | "image" | "tts" | "plan";
 
@@ -31,7 +31,7 @@ export const SERVER_TOOLS: Record<string, ServerTool> = {
   "hd-photo-upscaler": { level: 2, kind: "image", credits: 2 },
   "restore-photo": { level: 2, kind: "image", credits: 6 },
   "colorize-photo": { level: 2, kind: "image", credits: 2 },
-  assistant: { level: 2, kind: "plan", credits: 0 },
+  assistant: { level: 0, kind: "plan", credits: 0 },
   "ai-voiceover": { level: 3, kind: "tts", credits: 20 },
   "voice-changer": { level: 3, kind: "audio", credits: 30, maxMinutes: 10, consent: true },
   "ai-dubbing": { level: 3, kind: "audio", credits: 125, maxMinutes: 10, consent: true },

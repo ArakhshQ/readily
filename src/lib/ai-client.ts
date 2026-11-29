@@ -90,8 +90,8 @@ export async function listVoices(): Promise<{ id: string; name: string; descript
 }
 
 /** Plain-words commands: the server returns a list of steps; the device runs them. */
-export async function planCommand(text: string, files: { name: string; type: string; size: number }[]) {
-  return call<{ steps: unknown[]; reply: string; commands_left?: number }>({ action: "run", tool: "assistant", text, files });
+export async function planCommand(text: string, files: { name: string; type: string; size: number; minutes?: number; pages?: number }[], context?: string) {
+  return call<{ steps: unknown[]; reply: string; commands_left?: number }>({ action: "run", tool: "assistant", text, files, context });
 }
 
 /** The current state of one job (with a fresh download link if it finished). */

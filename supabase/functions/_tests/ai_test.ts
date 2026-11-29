@@ -249,7 +249,7 @@ Deno.test("translation: chunk size limit and best-quality model", async () => {
   assertEquals(bad.status, 400);
 });
 
-Deno.test("plain-words commands: steps for Pro, 3 tries below Pro", async () => {
+Deno.test("plain-words requests: every plan, monthly limits, file details and page passed on", async () => {
   reset();
   user("user-pro", "pro", 700);
   user("user-free", "free", 20);
@@ -258,8 +258,13 @@ Deno.test("plain-words commands: steps for Pro, 3 tries below Pro", async () => 
   assertEquals((r.body.steps as unknown[]).length, 2);
   assertEquals(r.body.commands_left, 299);
   assertEquals(credits("user-pro"), 700);
-  for (let i = 0; i < 3; i++) assertEquals((await call("user-free", { action: "run", tool: "assistant", text: "merge" })).status, 200);
-  assertEquals((await call("user-free", { action: "run", tool: "assistant", text: "merge" })).status, 403);
+  for (let i = 0; i < 10; i++) assertEquals((await call("user-free", { action: "run", tool: "assistant", text: "merge" })).status, 200);
+  const over = await call("user-free", { action: "run", tool: "assistant", text: "merge" });
+  assertEquals(over.status, 403);
+  assert(String(over.body.error).includes("10 requests"));
+  await call("user-pro", { action: "run", tool: "assistant", text: "subtitles", context: "Auto subtitles", files: [{ name: "v.mp4", type: "video/mp4", size: 9, minutes: 1.26, pages: 0, evil: "x" }] });
+  const prompt = String((state.anthropicBodies.at(-1) as { messages: { content: string }[] }).messages[0].content);
+  assert(prompt.includes('"minutes":1.3') && prompt.includes('"Auto subtitles" page') && !prompt.includes("evil"), prompt);
 });
 
 Deno.test("voices list hides cloned voices", async () => {

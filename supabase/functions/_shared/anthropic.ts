@@ -118,29 +118,66 @@ export function paraphrasePrompt(text: string, mode: string) {
   };
 }
 
-export const ASSISTANT_STEPS = `Available steps (run in order, each takes the previous step's files):
-- {"op":"images_to_pdf","page":"a4"|"letter"|"fit"}  combine images into one PDF
-- {"op":"merge_pdfs"}  join PDFs into one
+export const ASSISTANT_STEPS = `Steps run in order. Each step works on the files it fits and passes the other files on unchanged.
+On the user's device, free:
+- {"op":"images_to_pdf","page":"a4"|"letter"|"fit"}  images into one PDF
+- {"op":"merge_pdfs"}  join PDFs
 - {"op":"compress_pdf","level":"balanced"|"strong"}
-- {"op":"compress_image","target_kb":number}  shrink each image under a size
-- {"op":"pdf_under_size","target_kb":number}  compress a PDF until it's under a size
-- {"op":"resize_image","width":number|null,"height":number|null}  keep aspect if one is null
+- {"op":"pdf_under_size","target_kb":number}  compress a PDF until under a size ("2 MB" = 2000)
+- {"op":"compress_image","target_kb":number}  each image under a size
+- {"op":"resize_image","width":number|null,"height":number|null}  keep the shape if one is null
 - {"op":"convert_image","format":"jpg"|"png"|"webp"}
 - {"op":"heic_to_jpg"}
-- {"op":"split_pdf","ranges":"1-3,5"}  extract pages
+- {"op":"split_pdf","ranges":"1-3,5"}  keep these pages
 - {"op":"pdf_to_images","format":"jpg"|"png"}
 - {"op":"rotate_pdf","degrees":90|180|270}
 - {"op":"add_page_numbers"}
-- {"op":"rename","name":"text"}  set the output file name (without extension)`;
+- {"op":"watermark_pdf","text":"CONFIDENTIAL"}
+- {"op":"pdf_to_word"}
+- {"op":"image_to_text"}  copy the text from images or a scan (OCR)
+- {"op":"compress_video","quality":"high"|"balanced"|"small"}  1080p / 720p (WhatsApp, email) / 480p
+- {"op":"trim","start":seconds,"end":seconds|null}  keep this part of a video or audio file
+- {"op":"resize_video","shape":"9:16"|"1:1"|"4:5"|"16:9","fit":"blur"|"bars"|"crop"}  9:16 = Reels, TikTok, Shorts
+- {"op":"merge_videos"}
+- {"op":"to_mp3","kbps":128|192|320}  sound of a video or audio file as MP3
+- {"op":"convert_audio","format":"mp3"|"wav"|"m4a"}
+On the device, Basic plan:
+- {"op":"remove_background","background":"transparent"|"white"|"#rrggbb"}
+- {"op":"upscale_image","scale":2|4}
+- {"op":"remove_silences","pause":0.5|1|2}
+- {"op":"remove_noise","strength":"natural"|"strong"}  background noise out of speech
+AI on Readily's server, uses credits:
+- {"op":"transcribe","speakers":number|null,"clean":boolean,"names":["Interviewer","Sara"],"translate":"Language"|null}  text with who said what, Word and SRT
+- {"op":"meeting_notes","speakers":number|null,"names":[...],"translate":"Language"|null}  summary, decisions, to-dos plus the transcript
+- {"op":"subtitles","style":"pop"|"classic"|"box"|"track","position":"bottom"|"middle","translate":"Language"|null}  captions on a video; pop = big word-highlight captions for Reels/TikTok, track = switchable
+- {"op":"translate_subtitles","to":"Language"}  SRT or VTT file
+- {"op":"translate_document","to":"Language"}  PDF or text, as Word
+- {"op":"summarize","length":"short"|"detailed","language":"Language"|null}  PDF or text
+- {"op":"remove_music"}  video with the background music removed, voices kept
+- {"op":"vocal_remover","keep":"music"|"vocals"}  songs: karaoke or acapella
+- {"op":"studio_voice"}  make a voice recording sound studio quality
+- {"op":"hd_upscale","faces":boolean}  photo upscaled 4x for print
+- {"op":"restore_photo"}  old, blurry or damaged photo
+- {"op":"colorize_photo"}  black and white to colour
+- {"op":"edit_photo","prompt":"what to change"}  e.g. remove a person, change the sky
+- {"op":"product_background","prompt":"the new scene"}
+- {"op":"photo_to_video","prompt":"the motion","seconds":5|10,"sound":boolean}
+Any time:
+- {"op":"rename","name":"text"}  name the results (no extension)`;
 
-export function assistantPrompt(request: string, files: { name: string; type: string; size: number }[]) {
+export function assistantPrompt(request: string, files: { name: string; type: string; size: number; minutes?: number; pages?: number }[], context?: string) {
   return {
-    system: `You turn a user's plain-words request about their files into steps for Readily, a file tool.
+    system: `You turn a user's plain-words request about their files into steps for Readily, a file tool website.
 ${ASSISTANT_STEPS}
-Reply with JSON only: {"steps":[...],"reply":"one short sentence telling the user what you'll do"}.
-If the request can't be done with these steps, reply {"steps":[],"reply":"a short, friendly explanation and a suggestion"}.
-Sizes: "2 MB" = 2000 kb. Never invent steps that aren't listed.`,
-    user: `Files: ${JSON.stringify(files.slice(0, 50))}\nRequest: ${request}`,
-    maxTokens: 600,
+Rules:
+- Use the fewest steps that give exactly what was asked, in a sensible order (cut before compressing; subtitles before reshaping is fine).
+- Use only the listed steps and settings. Languages are plain English names like "Spanish" or "Persian".
+- Prefer free steps when they do the job. Use AI steps only when the request needs them.
+- Times like "the first 30 seconds" or "from 1:10 to 2:00" become seconds.
+- If something essential is missing (for example which language), ask one short question instead: {"steps":[],"reply":"the question"}.
+- If it can't be done with these steps, reply {"steps":[],"reply":"a short, friendly explanation and the closest thing Readily can do"}.
+Reply with JSON only: {"steps":[...],"reply":"one short sentence saying what you'll do"}. Write the reply in the user's language.`,
+    user: `${context ? `The user is on the "${context}" page.\n` : ""}Files: ${JSON.stringify(files.slice(0, 30))}\nRequest: ${request}`,
+    maxTokens: 900,
   };
 }
