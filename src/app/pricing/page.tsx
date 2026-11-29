@@ -21,15 +21,16 @@ const LEVELS: { level: Level; name: string; note: string }[] = [
 ];
 
 // Jobs people often pay a separate app for, and the Readily plan that covers each.
-// No other companies are named and no prices are quoted: nothing to keep up to date
-// and nothing a competitor could object to.
-const ALTERNATIVES: { job: string; usual: string; plan: string; href: string }[] = [
-  { job: "PDF tools: convert, compress, merge, sign, PDF to Word", usual: "A PDF app", plan: "Free, PDF to Word on Basic", href: "/pdf-to-word/" },
-  { job: "Transcription with speakers, meeting notes", usual: "A transcription app", plan: "Basic", href: "/transcribe/" },
-  { job: "Auto captions on videos", usual: "A video editor", plan: "Pro", href: "/auto-subtitles/" },
-  { job: "Background remover and photo fixes", usual: "A photo or design app", plan: "Basic", href: "/remove-background/" },
-  { job: "Translate whole documents", usual: "A translation app", plan: "Pro", href: "/translate-document/" },
+// "price" is the rounded average of popular apps' pro plans on monthly billing (US),
+// checked November 2026. No company is named. Re-check once a year.
+const ALTERNATIVES: { job: string; usual: string; price: number; plan: string; href: string }[] = [
+  { job: "PDF tools: convert, compress, merge, sign, PDF to Word", usual: "A PDF app", price: 12, plan: "Free, PDF to Word on Basic", href: "/pdf-to-word/" },
+  { job: "Transcription with speakers, meeting notes", usual: "A transcription app", price: 17, plan: "Basic", href: "/transcribe/" },
+  { job: "Auto captions on videos", usual: "A video editor", price: 20, plan: "Pro", href: "/auto-subtitles/" },
+  { job: "Background remover and photo fixes", usual: "A photo or design app", price: 16, plan: "Basic", href: "/remove-background/" },
+  { job: "Translate whole documents", usual: "A translation app", price: 10, plan: "Pro", href: "/translate-document/" },
 ];
+const ALT_TOTAL = ALTERNATIVES.reduce((n, a) => n + a.price, 0);
 
 const FAQ = [
   {
@@ -98,8 +99,8 @@ export default function Pricing() {
       <section className="section" aria-labelledby="alt-h">
         <h2 id="alt-h">One subscription instead of five</h2>
         <p className="compare-intro">
-          These jobs usually mean a separate app and a separate subscription for each. Readily Pro covers all five for{" "}
-          {PLAN_BY_ID.pro.price} a month, and the everyday tools stay free.
+          These jobs usually mean a separate app and a separate subscription for each, about ${ALT_TOTAL} a month together. Readily
+          Pro covers all five for {PLAN_BY_ID.pro.price} a month, and the everyday tools stay free.
         </p>
         <div className="compare-scroll">
           <table className="compare alt-table">
@@ -107,6 +108,7 @@ export default function Pricing() {
               <tr>
                 <th scope="col">The job</th>
                 <th scope="col">Usually needs</th>
+                <th scope="col">Typical pro plan</th>
                 <th scope="col" className="col-hi">On Readily</th>
               </tr>
             </thead>
@@ -117,12 +119,14 @@ export default function Pricing() {
                     <Link href={a.href}>{a.job}</Link>
                   </th>
                   <td>{a.usual}</td>
+                  <td>about ${a.price}/mo</td>
                   <td>{a.plan}</td>
                 </tr>
               ))}
               <tr className="alt-total">
                 <th scope="row">All five</th>
                 <td>5 subscriptions</td>
+                <td>about ${ALT_TOTAL}/mo</td>
                 <td>
                   <strong>{PLAN_BY_ID.pro.price}/mo</strong> with Pro
                 </td>
@@ -131,8 +135,9 @@ export default function Pricing() {
           </table>
         </div>
         <p className="alt-note">
-          Apps that do one job often do more of it. Readily&apos;s AI tools share one monthly pool of credits, so it suits people who
-          need a bit of everything.
+          Typical prices are the average of popular apps&apos; pro plans on monthly billing in the US, rounded, as of November 2026.
+          They vary by country and are lower with yearly billing. Apps that do one job often include more of it; Readily&apos;s AI tools
+          share one monthly pool of credits, so it suits people who need a bit of everything.
         </p>
       </section>
 
