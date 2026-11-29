@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { IS_APP } from "@/lib/app";
 import Link from "next/link";
 import { ArrowRight, ToolGlyph } from "@/components/Icons";
 import { PlanTag } from "@/components/PlanTag";
@@ -34,7 +35,7 @@ export default function AiTools() {
         <h1>AI Tools for Voice, Photos, Video and Documents</h1>
         <p>
           Clean up a voice, cut out a photo, transcribe a lecture, translate a contract or dub a video. Sign up free to try each Basic and Pro tool
-          once, then pick the <Link href="/pricing/">plan</Link> that fits.
+          once{IS_APP ? "." : <>, then pick the <Link href="/pricing/">plan</Link> that fits.</>}
         </p>
       </div>
       {GROUPS.map((g) => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { linkOrigin } from "@/lib/app";
 import Link from "next/link";
 import { useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
@@ -22,7 +23,7 @@ export default function ForgotPassword() {
     setError(null);
     try {
       const sb = await getSupabase();
-      const { error } = await sb.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/reset-password/` });
+      const { error } = await sb.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${linkOrigin()}/reset-password/` });
       if (error) throw error;
       setSent(true);
     } catch (x) {

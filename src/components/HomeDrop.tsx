@@ -3,7 +3,7 @@
 // Homepage drop zone: drop any file and Readily suggests what it can do with it,
 // then carries the file into that tool without another upload.
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Dropzone } from "./Dropzone";
 import { ArrowRight, ToolGlyph } from "./Icons";
 import { Message } from "./Message";
@@ -68,10 +68,14 @@ function suggestionsFor(files: File[]): { slug: ToolSlug; why: string }[] {
   return [];
 }
 
-export function HomeDrop() {
+export function HomeDrop({ initial, onReset }: { initial?: File[]; onReset?: () => void } = {}) {
   const router = useRouter();
   const [files, setFiles] = useState<File[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => {
+    if (initial?.length) take(initial);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initial]);
 
   function take(list: File[]) {
     const usable = list.filter((f) => kindOf(f) !== null);
@@ -141,7 +145,7 @@ export function HomeDrop() {
             Open in Workspace: all tools in one place
           </button>
         )}
-        <button type="button" className="btn btn-quiet" onClick={() => setFiles([])}>
+        <button type="button" className="btn btn-quiet" onClick={() => (setFiles([]), onReset?.())}>
           Choose different files
         </button>
       </div>

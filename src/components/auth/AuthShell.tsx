@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PlansLink } from "../PlansLink";
 import { Check, Logo } from "../Icons";
 import { SIGNUP_REASONS } from "@/lib/plans";
 
@@ -28,7 +29,7 @@ export function AuthShell({ title, intro, children, aside = true }: { title: str
             </ul>
             <p>
               Files you work on still stay on your device. Only files you choose to save go to your private storage.{" "}
-              <Link href="/pricing/">See plans</Link>
+              <PlansLink>See plans</PlansLink>
             </p>
           </aside>
         )}

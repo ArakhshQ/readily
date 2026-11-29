@@ -2,6 +2,8 @@
 
 // "Do it for me": describe the result, Readily plans the steps with its own tools (free
 // ones on the device, AI ones with credits), shows the plan and its cost, then runs it.
+import { PlansLink } from "../PlansLink";
+import { IS_APP } from "@/lib/app";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../AuthProvider";
@@ -249,12 +251,12 @@ export default function Assistant() {
               </p>
               {short && (
                 <p className="msg-error">
-                  Not enough credits for this. <Link href="/pricing/">Get more with a bigger plan</Link>, or remove the AI part from your request.
+                  Not enough credits for this. {IS_APP ? "Remove" : <><Link href="/pricing/">Get more with a bigger plan</Link>, or remove</>} the AI part from your request.
                 </p>
               )}
               {cost.locked.map((l) => (
                 <p key={l.step} className="msg-error">
-                  “{l.step}” needs the {l.plan} plan. <Link href="/pricing/">See plans</Link>
+                  “{l.step}” needs the {l.plan} plan. <PlansLink>See plans</PlansLink>
                 </p>
               ))}
               {needsConsent && (

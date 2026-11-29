@@ -3,6 +3,7 @@
 // The shared frame for AI tools that run on Readily's servers: pick a file, see
 // what it will cost in credits, run, and get the result. Each tool supplies how to
 // prepare its file, its options, and how to turn the answer into downloads.
+import { IS_APP } from "@/lib/app";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAccess } from "./Access";
@@ -157,7 +158,11 @@ export function ServerTool(p: Props) {
       />
       {short && (
         <p className="hint" style={{ marginTop: 12 }}>
-          <Link href="/pricing/">Get more credits with a bigger plan</Link>, or wait for your monthly refresh.
+          {IS_APP ? "Your credits refresh each month." : (
+            <>
+              <Link href="/pricing/">Get more credits with a bigger plan</Link>, or wait for your monthly refresh.
+            </>
+          )}
         </p>
       )}
     </>

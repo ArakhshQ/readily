@@ -37,8 +37,9 @@ jobs:
           supabase functions delete stripe-webhook --project-ref "$PROJECT_REF" --yes 2>/dev/null || true
       - name: Tell the server where the website is
         run: |
-          # The site's own address, with and without www, plus the old Render address so nothing breaks.
+          # The site's own address, with and without www, the old Render address so nothing
+          # breaks, and the Android (https://localhost) and iPhone (capacitor://localhost) apps.
           HOST="${SITE_URL#https://}"; HOST="${HOST#www.}"; HOST="${HOST%/}"
-          ORIGINS="https://$HOST,https://www.$HOST,https://readily-3zay.onrender.com"
+          ORIGINS="https://$HOST,https://www.$HOST,https://readily-3zay.onrender.com,https://localhost,capacitor://localhost"
           supabase secrets set --project-ref "$PROJECT_REF" --yes SITE_URL="https://$HOST" ALLOWED_ORIGINS="$ORIGINS"
           echo "The AI server now accepts requests from: $ORIGINS"

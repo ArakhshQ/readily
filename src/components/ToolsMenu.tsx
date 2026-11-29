@@ -4,12 +4,13 @@
 // Opens with the button, or Ctrl/Cmd + K from anywhere.
 import { PlanTag } from "./PlanTag";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Close, Grid, Search, ToolGlyph } from "./Icons";
 import { CATEGORIES, TOOLS, searchTools } from "@/lib/tools";
 
 export function ToolsMenu() {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -75,7 +76,8 @@ export function ToolsMenu() {
                   onChange={(e) => setQ(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && found[0]) {
-                      window.location.assign(`/${found[0].slug}/`);
+                      router.push(`/${found[0].slug}/`);
+                      setOpen(false);
                     }
                   }}
                 />

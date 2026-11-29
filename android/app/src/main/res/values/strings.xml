@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Readily</string>
+    <string name="title_activity_main">Readily</string>
+    <string name="package_name">com.readilytools.app</string>
+    <string name="custom_url_scheme">com.readilytools.app</string>
+</resources>

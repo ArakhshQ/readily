@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Lock, ToolGlyph } from "@/components/Icons";
 import { ToolArea } from "@/components/ToolArea";
 import { SITE } from "@/lib/site";
+import { IS_APP } from "@/lib/app";
 import { guideFor } from "@/lib/guides";
 import { CATEGORIES, TOOLS, TOOL_BY_SLUG, type ToolSlug } from "@/lib/tools";
 
@@ -104,7 +105,7 @@ export default async function ToolPage({ params }: Params) {
 
         <ToolArea slug={tool.slug} />
 
-        {guide && (
+        {guide && !IS_APP && (
           <article className="guide" aria-label={`About ${tool.name}`}>
             <section className="guide-steps" aria-labelledby="howto-h">
               <h2 id="howto-h">{guide.howTo}</h2>

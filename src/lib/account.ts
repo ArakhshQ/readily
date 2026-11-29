@@ -150,7 +150,7 @@ export async function saveFile(blob: Blob, name: string, tool: string): Promise<
   const { data, error } = await sb.from("files").insert({ name, size: blob.size, mime: blob.type || null, path, tool }).select().single();
   if (error) {
     await sb.storage.from(BUCKET).remove([path]);
-    throw new Error(/quota|storage limit/i.test(error.message) ? "Your storage is full. Delete some saved files or upgrade." : error.message);
+    throw new Error(/quota|storage limit/i.test(error.message) ? "Your storage is full. Delete some saved files to make room." : error.message);
   }
   return data as SavedFile;
 }

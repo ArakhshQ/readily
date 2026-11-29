@@ -2,6 +2,8 @@
 
 // Who can use a paid tool, and how: included in their plan, a one-time free try,
 // or they need to sign up or upgrade. The server re-checks everything for AI tools.
+import { PlansLink } from "./PlansLink";
+import { IS_APP } from "@/lib/app";
 import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useAuth } from "./AuthProvider";
@@ -135,7 +137,7 @@ export function AccessBanner() {
     case "off":
       line = (
         <>
-          Part of <strong>{needs.name}</strong>. <Link href="/pricing/">See plans</Link>
+          Part of <strong>{needs.name}</strong>. <PlansLink>See plans</PlansLink>
         </>
       );
       break;
@@ -178,7 +180,13 @@ export function AccessBanner() {
       line = (
         <>
           {(tool.level ?? 0) > 2 ? "A Premium tool." : "You've used your free try."}{" "}
-          <Link href={`/pricing/?plan=${needs.id}`}>Get {needs.name}</Link> to keep using it.
+          {IS_APP ? (
+            <>It&apos;s part of the {needs.name} plan.</>
+          ) : (
+            <>
+              <Link href={`/pricing/?plan=${needs.id}`}>Get {needs.name}</Link> to keep using it.
+            </>
+          )}
         </>
       );
       break;
@@ -195,7 +203,7 @@ export function AccessBanner() {
             {gate.kind === "login" ? (
               <Link href={`/signup/?next=/${tool.slug}/`}>Sign up free</Link>
             ) : (
-              <Link href={`/pricing/?plan=${needs.id}`}>See plans</Link>
+              <PlansLink href={`/pricing/?plan=${needs.id}`}>See plans</PlansLink>
             )}
           </Message>
         </div>

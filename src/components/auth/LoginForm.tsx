@@ -1,5 +1,6 @@
 "use client";
 
+import { linkOrigin } from "@/lib/app";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -53,7 +54,7 @@ export function LoginForm() {
   async function resend() {
     try {
       const sb = await getSupabase();
-      const { error } = await sb.auth.resend({ type: "signup", email: email.trim(), options: { emailRedirectTo: `${window.location.origin}/dashboard/?welcome=1` } });
+      const { error } = await sb.auth.resend({ type: "signup", email: email.trim(), options: { emailRedirectTo: `${linkOrigin()}/dashboard/?welcome=1` } });
       if (error) throw error;
       setResent(true);
     } catch (x) {

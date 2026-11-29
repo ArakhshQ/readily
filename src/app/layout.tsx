@@ -12,6 +12,8 @@ import { AuthProvider } from "@/components/AuthProvider";
 import { SignupNudge } from "@/components/SignupNudge";
 import { Analytics } from "@/components/Analytics";
 import { SITE } from "@/lib/site";
+import { IS_APP } from "@/lib/app";
+import { AppShell } from "@/components/app/AppShell";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
@@ -49,6 +51,7 @@ export const viewport: Viewport = {
   themeColor: "#2f5bff",
   width: "device-width",
   initialScale: 1,
+  ...(IS_APP ? { viewportFit: "cover" as const, maximumScale: 1 } : {}),
 };
 
 const siteLd = [
@@ -71,17 +74,26 @@ const siteLd = [
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={IS_APP ? "in-app" : undefined}>
       <body>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(siteLd) }} />
-        <AuthProvider>
-          <SiteHeader />
-          <main id="main">{children}</main>
-          <SiteFooter />
-          <SignupNudge />
-          <Analytics />
-        </AuthProvider>
-        <RegisterSW />
+        {IS_APP ? (
+          <AuthProvider>
+            <AppShell>{children}</AppShell>
+            <Analytics />
+          </AuthProvider>
+        ) : (
+          <>
+            <AuthProvider>
+              <SiteHeader />
+              <main id="main">{children}</main>
+              <SiteFooter />
+              <SignupNudge />
+              <Analytics />
+            </AuthProvider>
+            <RegisterSW />
+          </>
+        )}
       </body>
     </html>
   );

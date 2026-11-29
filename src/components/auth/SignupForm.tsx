@@ -1,5 +1,6 @@
 "use client";
 
+import { linkOrigin } from "@/lib/app";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -21,7 +22,7 @@ export function SignupForm() {
   const nextParam = params.get("next");
   const nextPath = nextParam && /^\/[a-z0-9-]+\/$/.test(nextParam) ? nextParam : null;
   const landing = () =>
-    `${window.location.origin}${nextPath ?? "/dashboard/"}?welcome=1${plan ? `&checkout=${plan}&interval=${interval}` : ""}`;
+    `${linkOrigin()}${nextPath ?? "/dashboard/"}?welcome=1${plan ? `&checkout=${plan}&interval=${interval}` : ""}`;
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");

@@ -4312,3 +4312,184 @@ select.input {
     display: none;
   }
 }
+
+/* ---------- Phone app (npm run build:app) ---------- */
+.in-app {
+  --top-inset: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --bottom-inset: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  -webkit-tap-highlight-color: transparent;
+}
+.in-app body {
+  overscroll-behavior-y: none;
+}
+.app-top {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: calc(var(--top-inset) + 10px) 16px 10px;
+  background: var(--white);
+  border-bottom: 1px solid var(--line);
+}
+.app-top .brand {
+  font-size: 19px;
+  gap: 8px;
+}
+.app-main {
+  min-height: calc(100vh - 120px);
+  padding-bottom: calc(var(--bottom-inset) + 84px);
+}
+.app-tabs {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 6px 8px calc(var(--bottom-inset) + 6px);
+  background: var(--white);
+  border-top: 1px solid var(--line);
+}
+.app-tabs a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  text-decoration: none;
+  border-radius: 10px;
+}
+.app-tabs a.on {
+  color: var(--cobalt);
+}
+.app-home {
+  padding-top: 22px;
+  padding-bottom: 12px;
+}
+.app-home h1 {
+  font-size: 28px;
+  line-height: 1.15;
+  margin-bottom: 6px;
+}
+.app-lead {
+  color: var(--ink-2);
+  margin: 0 0 18px;
+}
+.app-start {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.app-big {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 18px;
+  border-radius: var(--radius-l);
+  border: 1px solid var(--line);
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.app-big svg {
+  flex: none;
+  color: var(--cobalt);
+}
+.app-big strong {
+  display: block;
+  font-size: 18px;
+}
+.app-big span span {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+  margin-top: 2px;
+}
+.app-big.primary {
+  background: var(--cobalt);
+  border-color: var(--cobalt);
+  color: var(--white);
+}
+.app-big.primary svg,
+.app-big.primary span span {
+  color: rgba(255, 255, 255, 0.85);
+}
+.app-big:active {
+  transform: scale(0.99);
+}
+.app-h2 {
+  font-size: 18px;
+  margin: 8px 0 10px;
+}
+.app-quick {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.app-quick-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--white);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: none;
+  line-height: 1.2;
+}
+.app-quick-item .tool-glyph {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  flex: none;
+}
+.app-more {
+  margin: 14px 0 0;
+  text-align: center;
+  font-weight: 600;
+}
+.app-note {
+  padding-top: 32px;
+}
+.in-app .tool-head {
+  padding-top: 16px;
+}
+.in-app .crumbs {
+  display: none;
+}
+.app-legal {
+  margin: 22px 0 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+.app-legal a {
+  color: var(--muted);
+}
+.in-app .ws-head {
+  display: none;
+}
+.in-app .ws-page {
+  padding-top: 14px;
+}
+.in-app .ws-stage {
+  height: min(44vh, 420px);
+  min-height: 220px;
+  padding: 14px;
+}
+.in-app .ws-stage.compact {
+  height: min(28vh, 260px);
+  min-height: 160px;
+}

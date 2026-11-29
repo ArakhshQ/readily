@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PlanCards } from "@/components/PlanCards";
+import { AppOnlyNote } from "@/components/app/AppOnlyNote";
+import { IS_APP } from "@/lib/app";
 import { SITE } from "@/lib/site";
 import { paymentsEnabled } from "@/lib/billing";
 import { PAID_TOOLS, PLANS, PLAN_BY_ID, allowance, type Level } from "@/lib/plans";
@@ -64,6 +66,7 @@ const FAQ = [
 ];
 
 export default function Pricing() {
+  if (IS_APP) return <AppOnlyNote />;
   const paid = PLANS.filter((p) => p.id !== "free");
   const jsonLd = {
     "@context": "https://schema.org",

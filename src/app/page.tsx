@@ -5,6 +5,9 @@ import { Check, ToolGlyph } from "@/components/Icons";
 import { PlanTag } from "@/components/PlanTag";
 import { ToolDirectory } from "@/components/ToolDirectory";
 import { TOOLS, TOOL_BY_SLUG } from "@/lib/tools";
+import { Suspense } from "react";
+import { AppHome } from "@/components/app/AppHome";
+import { IS_APP } from "@/lib/app";
 
 const FREE = TOOLS.filter((t) => !t.level).length;
 const AI_PICKS = ["noise-remover", "remove-background", "transcribe", "studio-voice", "translate-document", "restore-photo", "ai-dubbing", "ai-photo-editor"] as const;
@@ -14,7 +17,22 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
 
+// In the app, every page address without a file extension is answered with this
+// page's HTML (that's how the app's built-in server works). If the address isn't the
+// home page, load that page's own HTML file instead.
+const DEEP_LINK = `(function(){var p=location.pathname;if(p!=="/"&&!/\\.[a-z0-9]+$/i.test(p)){location.replace(p.replace(/\\/?$/,"/")+"index.html"+location.search+location.hash)}})()`;
+
 export default function Home() {
+  if (IS_APP) {
+    return (
+      <>
+        <script dangerouslySetInnerHTML={{ __html: DEEP_LINK }} />
+        <Suspense fallback={<div className="wrap app-home" />}>
+          <AppHome />
+        </Suspense>
+      </>
+    );
+  }
   return (
     <>
       <section className="hero">

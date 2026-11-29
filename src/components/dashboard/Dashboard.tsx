@@ -1,5 +1,6 @@
 "use client";
 
+import { IS_APP } from "@/lib/app";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -25,7 +26,7 @@ import {
   type Profile,
   type SavedFile,
 } from "@/lib/account";
-import { formatBytes } from "@/lib/files";
+import { downloadBlob, formatBytes } from "@/lib/files";
 import { PAID_PLANS, PLAN_BY_ID, toPaidPlanId, type PaidPlanId } from "@/lib/plans";
 import { openPortal, paymentsEnabled, startCheckout } from "@/lib/billing";
 import { friendlyAuthError, getSupabase } from "@/lib/supabase";
@@ -190,7 +191,7 @@ export function Dashboard() {
                   aria-label={`Download ${f.name}`}
                   onClick={async () => {
                     try {
-                      window.location.assign(await downloadUrl(f));
+                      await fetchAndSave(await downloadUrl(f), f.name);
                     } catch (e) {
                       setError(friendlyAuthError(e));
                     }
@@ -324,7 +325,8 @@ function PlanCard({ profile, onChange }: { profile: Profile | null; onChange: (p
                   : `${current.credits.toLocaleString("en-US")} AI credits every month.`}
           </p>
         )}
-        {!paid && (
+        {!paid && IS_APP && <p>Free account: every free tool, plus one try of each Basic and Pro tool.</p>}
+        {!paid && !IS_APP && (
           <p>
             {paymentsEnabled
               ? profile.plan_interest
@@ -337,8 +339,8 @@ function PlanCard({ profile, onChange }: { profile: Profile | null; onChange: (p
         )}
         {err && <Message kind="error">{err}</Message>}
       </div>
-      <div className="plan-actions">
-        {paid && paymentsEnabled && (
+      <div className="plan-actions" hidden={IS_APP}>
+        {!IS_APP && paid && paymentsEnabled && (
           <>
             <button type="button" className="btn btn-primary" disabled={busy} onClick={() => act(openPortal)}>
               Manage billing
@@ -348,7 +350,8 @@ function PlanCard({ profile, onChange }: { profile: Profile | null; onChange: (p
             </Link>
           </>
         )}
-        {!paid &&
+        {!IS_APP &&
+          !paid &&
           paymentsEnabled &&
           PAID_PLANS.map(({ id }) => (
             <button
@@ -361,7 +364,8 @@ function PlanCard({ profile, onChange }: { profile: Profile | null; onChange: (p
               {profile.plan_interest === id ? `Continue to ${PLAN_BY_ID[id].name}` : `Get ${PLAN_BY_ID[id].name} (${PLAN_BY_ID[id].price}/mo)`}
             </button>
           ))}
-        {!paid &&
+        {!IS_APP &&
+          !paid &&
           !paymentsEnabled &&
           PAID_PLANS.map(({ id }) =>
             profile.plan_interest === id ? (
@@ -375,7 +379,7 @@ function PlanCard({ profile, onChange }: { profile: Profile | null; onChange: (p
               </button>
             ),
           )}
-        {!paid && (
+        {!IS_APP && !paid && (
           <Link href="/pricing/" className="btn btn-quiet">
             Compare plans
           </Link>
@@ -397,7 +401,7 @@ function AiJobs({ jobs }: { jobs: AiJob[] }) {
       const res = await jobResult(j.id);
       const f = res.files?.[0];
       if (!f) throw new Error("This result has expired.");
-      window.location.href = f.url;
+      await fetchAndSave(f.url, f.name);
     } catch (e) {
       setErr(e instanceof Error ? e.message : "The result couldn't be downloaded.");
     } finally {
@@ -521,4 +525,15 @@ function Settings({ profile, email, onName, onSignOut }: { profile: Profile | nu
       </div>
     </section>
   );
+}
+
+/** Downloads a stored file. On the website the browser handles the link; in the app it goes to the share sheet. */
+async function fetchAndSave(url: string, name: string) {
+  if (!IS_APP) {
+    window.location.assign(url);
+    return;
+  }
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("The file couldn't be downloaded.");
+  downloadBlob(await res.blob(), name);
 }
