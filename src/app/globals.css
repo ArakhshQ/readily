@@ -1657,19 +1657,180 @@ main:has(> .principles:last-child) {
 }
 
 /* Trim video and audio */
-.trim-bar {
+/* trimmer: waveform with draggable handles */
+.trimmer-wrap {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.trimmer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.trim-play {
+  min-width: 150px;
+}
+.trim-keep {
+  color: var(--muted);
+  font-size: 15px;
+}
+.trim-keep strong {
+  color: var(--ink);
+}
+.trimmer {
   position: relative;
-  height: 10px;
-  border-radius: 99px;
+  height: 112px;
+  margin: 0 12px 26px;
+  border-radius: var(--radius);
   background: var(--paper);
   border: 1px solid var(--line);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
 }
-.trim-bar div {
+.trimmer canvas,
+.trim-flat {
+  position: absolute;
+  inset: 6px 0;
+  width: 100%;
+  height: calc(100% - 12px);
+}
+.trim-flat {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: 14px;
+}
+.trimmer.no-wave .trim-sel {
+  background: rgb(47 91 255 / 0.16);
+}
+.trim-shade {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgb(246 248 252 / 0.55);
+  pointer-events: none;
+}
+.trim-sel {
   position: absolute;
   top: -1px;
   bottom: -1px;
+  border-top: 3px solid var(--cobalt);
+  border-bottom: 3px solid var(--cobalt);
+  cursor: grab;
+}
+.trim-sel:active {
+  cursor: grabbing;
+}
+.trim-handle {
+  position: absolute;
+  top: -6px;
+  bottom: -6px;
+  width: 22px;
+  margin-left: -11px;
+  display: grid;
+  place-items: center;
+  cursor: ew-resize;
+  z-index: 2;
+  touch-action: none;
+}
+.trim-handle::before {
+  content: "";
+  width: 12px;
+  height: 100%;
+  border-radius: 6px;
   background: var(--cobalt);
-  border-radius: 99px;
+  box-shadow: 0 1px 4px rgb(15 27 61 / 0.3);
+  grid-area: 1 / 1;
+}
+.trim-handle::after {
+  content: "";
+  width: 2px;
+  height: 28px;
+  border-radius: 1px;
+  background: rgb(255 255 255 / 0.85);
+  grid-area: 1 / 1;
+}
+.trim-handle:focus-visible {
+  outline: none;
+}
+.trim-handle:focus-visible::before {
+  box-shadow: 0 0 0 3px var(--cobalt-line);
+}
+.trim-handle span {
+  position: absolute;
+  top: calc(100% + 4px);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--cobalt);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.trim-handle.start span,
+.trim-handle.end.flip span {
+  right: 0;
+  left: auto;
+}
+.trim-handle.end span,
+.trim-handle.start.flip span {
+  left: 0;
+  right: auto;
+}
+.trim-head-line {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+  pointer-events: none;
+  z-index: 1;
+}
+.trim-fine {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto auto;
+  grid-template-areas: "s sb . eb e";
+  align-items: end;
+  gap: 8px 12px;
+}
+.tf-s { grid-area: s; }
+.tf-sb { grid-area: sb; }
+.tf-eb { grid-area: eb; }
+.tf-e { grid-area: e; justify-items: end; }
+.trim-time {
+  display: grid;
+  gap: 4px;
+}
+.trim-time label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+.trim-time input {
+  width: 96px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.trim-time input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+@media (max-width: 560px) {
+  .trimmer {
+    height: 96px;
+  }
+  .trim-fine {
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas: "s e" "sb eb";
+  }
+  .tf-sb { justify-self: start; }
+  .tf-eb { justify-self: end; }
 }
 
 /* ------------------------------------------------------------ round 2: finding tools */

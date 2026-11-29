@@ -229,23 +229,87 @@ export const toSrt = (c: Cue[]) => c.map((x, i) => `${i + 1}\n${ts(x.start, ",")
 export const toVtt = (c: Cue[]) => `WEBVTT\n\n${c.map((x) => `${ts(x.start, ".")} --> ${ts(x.end, ".")}\n${x.text}\n`).join("\n")}`;
 
 /** Readable transcript: paragraphs by speaker with a timestamp at each change. */
-export function toTranscript(words: Word[]): string {
-  const speakers = new Set(words.map((w) => w.speaker_id).filter(Boolean));
-  const many = speakers.size > 1;
-  const names = new Map([...speakers].map((s, i) => [s, `Speaker ${i + 1}`]));
-  const out: string[] = [];
-  let cur = "";
+/** One stretch of speech by one person. */
+export interface Turn {
+  speaker: string | null;
+  start: number;
+  text: string;
+}
+
+export interface TranscriptStyle {
+  /** Names for the speakers, in the order they first speak ("Interviewer, Guest"). */
+  names?: string[];
+  /** Put the time in front of each turn. */
+  times?: boolean;
+}
+
+/** Groups the words into turns: a new turn when the speaker changes. Speakers are named in order of appearance. */
+export function turns(words: Word[], names: string[] = []): Turn[] {
+  const ids = [...new Set(words.filter((w) => w.type !== "spacing").map((w) => w.speaker_id).filter(Boolean))] as string[];
+  const label = new Map(ids.map((id, i) => [id, names[i]?.trim() || `Speaker ${i + 1}`]));
+  const many = ids.length > 1;
+  const out: Turn[] = [];
+  let cur: Turn | null = null;
   let who: string | undefined;
-  let at = 0;
+  let lastEnd = 0;
   for (const w of words) {
-    if (w.type !== "spacing" && w.speaker_id !== who && cur.trim()) {
-      out.push(`${many ? `${names.get(who)} ` : ""}[${formatTime(at)}]\n${cur.trim()}`);
-      cur = "";
+    if (w.type !== "spacing" && cur && cur.text.trim()) {
+      // A new turn when the speaker changes, and a new paragraph inside a long stretch of one
+      // speaker: after a pause or a long paragraph, at the end of a sentence.
+      const t = cur.text.trim();
+      const sentenceEnd = /[.!?؟。…]["”’)]?$/.test(t);
+      const para = sentenceEnd && ((w.start - lastEnd > 1.5 && t.length > 200) || t.length > 700);
+      if (w.speaker_id !== who || para) {
+        out.push({ ...cur, text: t });
+        cur = null;
+      }
     }
-    if (!cur) at = w.start;
-    if (w.type !== "spacing") who = w.speaker_id;
-    cur += w.text;
+    if (!cur) cur = { speaker: many && w.speaker_id ? (label.get(w.speaker_id) ?? null) : null, start: w.start, text: "" };
+    if (w.type !== "spacing") {
+      who = w.speaker_id;
+      lastEnd = w.end;
+      if (many && w.speaker_id && !cur.speaker) cur.speaker = label.get(w.speaker_id) ?? null;
+    }
+    cur.text += w.text;
   }
-  if (cur.trim()) out.push(`${many ? `${names.get(who)} ` : ""}[${formatTime(at)}]\n${cur.trim()}`);
-  return out.join("\n\n");
+  if (cur && cur.text.trim()) out.push({ ...cur, text: cur.text.trim() });
+  return out;
+}
+
+/** "Interviewer: …" lines, a blank line between turns; with times: "[1:05] Interviewer: …". */
+export function toTranscript(words: Word[], style: TranscriptStyle = {}): string {
+  return turns(words, style.names)
+    .map((t) => `${style.times ? `[${formatTime(t.start)}] ` : ""}${t.speaker ? `${t.speaker}: ` : ""}${t.text}`)
+    .join("\n\n");
+}
+
+/** True when most letters are Arabic-script or Hebrew (Persian, Dari, Pashto, Urdu…). */
+export const looksRtl = (text: string) => {
+  const rtl = (text.match(/[\u0590-\u08FF\uFB1D-\uFEFF]/g) ?? []).length;
+  const ltr = (text.match(/[A-Za-z\u00C0-\u024F\u0400-\u04FF]/g) ?? []).length;
+  return rtl > ltr;
+};
+
+/** The transcript as a Word document: speaker names in bold, times in grey. */
+export async function transcriptDocx(words: Word[], style: TranscriptStyle, title: string): Promise<Blob> {
+  const D = await import("docx");
+  const list = turns(words, style.names);
+  const rtl = looksRtl(list.map((t) => t.text).join(" "));
+  const children = [
+    new D.Paragraph({ heading: D.HeadingLevel.HEADING_1, bidirectional: rtl || undefined, children: [new D.TextRun({ text: title, rightToLeft: rtl || undefined })] }),
+    ...list.map(
+      (t) =>
+        new D.Paragraph({
+          bidirectional: rtl || undefined,
+          spacing: { after: 160 },
+          children: [
+            ...(style.times ? [new D.TextRun({ text: `[${formatTime(t.start)}] `, color: "7A869A", rightToLeft: rtl || undefined })] : []),
+            ...(t.speaker ? [new D.TextRun({ text: `${t.speaker}: `, bold: true, rightToLeft: rtl || undefined })] : []),
+            new D.TextRun({ text: t.text, rightToLeft: rtl || undefined }),
+          ],
+        }),
+    ),
+  ];
+  const doc = new D.Document({ creator: "Readily", title, sections: [{ children }] });
+  return new Blob([await D.Packer.toBlob(doc)], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
 }

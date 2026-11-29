@@ -27,18 +27,40 @@ export interface Word {
   speaker_id?: string;
 }
 
-export async function transcribe(audio: Blob): Promise<{ language: string; text: string; words: Word[] }> {
-  const res = await fetch(`${API}/speech-to-text`, {
-    method: "POST",
-    headers: { "xi-api-key": key() },
-    body: form({
-      model_id: Deno.env.get("ELEVENLABS_STT_MODEL") ?? "scribe_v1",
-      file: audio,
-      timestamps_granularity: "word",
-      diarize: "true",
-      tag_audio_events: "false",
-    }),
-  });
+export interface TranscribeOptions {
+  /** How many people speak (1 to 10); leave out to let the model decide. */
+  speakers?: number;
+  /** Leave out filler words ("um", "uh"), false starts and non-speech sounds. */
+  clean?: boolean;
+  /** Names and special words to spell correctly. */
+  terms?: string[];
+}
+
+/** Keeps key terms within ElevenLabs' rules: at most 50 characters and 5 words each, no brackets. */
+export function cleanTerms(raw: unknown): string[] {
+  const list = Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(/[,\n]/) : [];
+  const out: string[] = [];
+  for (const t of list) {
+    const v = String(t).replace(/[<>{}[\]\\]/g, " ").replace(/\s+/g, " ").trim();
+    if (v && v.length <= 50 && v.split(" ").length <= 5 && !out.includes(v)) out.push(v);
+    if (out.length >= 50) break;
+  }
+  return out;
+}
+
+export async function transcribe(audio: Blob, o: TranscribeOptions = {}): Promise<{ language: string; text: string; words: Word[] }> {
+  const fields: Record<string, string | Blob> = {
+    model_id: Deno.env.get("ELEVENLABS_STT_MODEL") ?? "scribe_v2",
+    file: audio,
+    timestamps_granularity: "word",
+    diarize: o.speakers === 1 ? "false" : "true",
+    tag_audio_events: "false",
+  };
+  if (o.speakers && o.speakers > 1) fields.num_speakers = String(Math.min(10, o.speakers));
+  if (o.clean) fields.no_verbatim = "true";
+  const f = form(fields);
+  for (const t of o.terms ?? []) f.append("keyterms", t);
+  const res = await fetch(`${API}/speech-to-text`, { method: "POST", headers: { "xi-api-key": key() }, body: f });
   if (!res.ok) await fail(res, "Transcription");
   const d = await res.json();
   return { language: d.language_code ?? "", text: d.text ?? "", words: (d.words ?? []).filter((w: Word) => w.type !== "audio_event") };

@@ -832,7 +832,7 @@ const FREE_TOOLS: Tool[] = [
     faq: [
       {
         q: "How do I find the right spot?",
-        a: "Play the audio, pause where you want to start, and press \"Use current time\". Do the same for the end.",
+        a: "Drag the two handles on the sound wave to the start and end of the part you want, and press Play selection to check it. For exact cuts, type the times below the wave.",
       },
       {
         q: "What format do I get back?",

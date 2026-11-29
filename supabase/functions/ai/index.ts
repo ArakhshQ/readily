@@ -258,7 +258,12 @@ async function dispatch(user: User, slug: string, best: boolean, body: Body, inp
     }
     case "transcribe":
     case "auto-subtitles": {
-      const r = await eleven.transcribe(audio!);
+      const speakers = Number(body.speakers);
+      const r = await eleven.transcribe(audio!, {
+        speakers: Number.isInteger(speakers) && speakers >= 1 && speakers <= 10 ? speakers : undefined,
+        clean: body.clean === true,
+        terms: eleven.cleanTerms(body.terms),
+      });
       return { text: r.text, data: { language: r.language, words: r.words } };
     }
     case "studio-voice": {

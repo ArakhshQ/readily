@@ -70,6 +70,26 @@ Deno.test("transcription is charged on the real length of the audio and the uplo
   assert(!state.storage.has(`ai-inputs/${path}`), "input deleted");
 });
 
+Deno.test("transcription options: speaker count, clean text and key terms reach the speech model", async () => {
+  reset();
+  user("user-pro", "pro", 700);
+  await call("user-pro", { action: "run", tool: "transcribe", path: upload("user-pro", "a.mp3", "tone.mp3") });
+  const plain = state.sttForms[0];
+  assertEquals(plain.model_id, ["scribe_v2"]);
+  assertEquals(plain.diarize, ["true"]);
+  assertEquals(plain.num_speakers, undefined);
+  assertEquals(plain.no_verbatim, undefined);
+  await call("user-pro", { action: "run", tool: "transcribe", speakers: 2, clean: true, terms: "Readily, Dr. Ahmadi, Kabul University, [bad]{x}, " + "x".repeat(60), path: upload("user-pro", "b.mp3", "tone.mp3") });
+  const opts = state.sttForms[1];
+  assertEquals(opts.num_speakers, ["2"]);
+  assertEquals(opts.no_verbatim, ["true"]);
+  assertEquals(opts.keyterms, ["Readily", "Dr. Ahmadi", "Kabul University", "bad x"]);
+  await call("user-pro", { action: "run", tool: "transcribe", speakers: 1, path: upload("user-pro", "c.mp3", "tone.mp3") });
+  assertEquals(state.sttForms[2].diarize, ["false"]);
+  await call("user-pro", { action: "run", tool: "transcribe", speakers: 99, path: upload("user-pro", "d.mp3", "tone.mp3") });
+  assertEquals(state.sttForms[3].num_speakers, undefined, "out-of-range counts are ignored");
+});
+
 Deno.test("can't use another user's upload", async () => {
   reset();
   user("user-pro", "pro", 700);

@@ -280,17 +280,17 @@ export const PRO_TOOLS: Tool[] = [
     name: "Transcribe audio and video",
     short: "Turn speech into text",
     title: "Transcribe Audio to Text",
-    promise: "Turn lectures, interviews, meetings and voice notes into text with timestamps, in many languages.",
+    promise: "Turn interviews, meetings, lectures and voice notes into text that shows who said what, word for word or clean, in 90+ languages.",
     seoTitle: "Transcribe Audio to Text – AI Transcription, 90+ Languages",
     seoDescription:
-      "Transcribe audio and video to text with AI in 90+ languages, with timestamps and speakers. Download TXT, SRT or Word. 1 credit per minute.",
+      "Transcribe interviews, meetings and voice notes to text with AI: speaker labels like Speaker 1 and Speaker 2, timestamps, 90+ languages. Download TXT, Word or SRT.",
     category: "audio",
     input: "media",
     level: 1,
     engine: "server",
     credits: 1,
     unit: "minute",
-    keywords: ["transcribe", "transcription", "speech to text", "audio to text", "video to text", "voice note to text", "captions", "audio to text converter", "speech to text online", "transcribe audio"],
+    keywords: ["transcribe", "transcription", "speech to text", "audio to text", "video to text", "voice note to text", "captions", "audio to text converter", "speech to text online", "transcribe audio", "interview transcription", "transcribe with speaker labels", "speaker identification", "meeting transcription"],
     accept: MEDIA,
     acceptLabel: "one audio or video file",
     multiple: false,
@@ -298,6 +298,7 @@ export const PRO_TOOLS: Tool[] = [
     faq: [
       { q: "Which languages work?", a: "Over 90, detected automatically, including English, Persian, Arabic, Urdu, Turkish, Spanish and French." },
       { q: "What is uploaded?", a: "Only the sound, converted to a compact audio file on your device first. It's deleted after transcription." },
+      { q: "Can it tell who is speaking?", a: "Yes. Each change of speaker starts a new line, like \"Speaker 1: …\" and \"Speaker 2: …\". Type names such as \"Interviewer, Sara\" to use them instead, in the order people first speak." },
     ],
   },
   {

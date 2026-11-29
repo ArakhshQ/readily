@@ -12,6 +12,7 @@ export const state = {
   calls: [] as string[],
   replicateStatus: "processing" as string,
   replicateInputs: [] as Row[],
+  sttForms: [] as Record<string, string[]>[],
   replicateOutput: null as unknown,
   anthropicBodies: [] as Row[],
   subscriptions: new Map<string, Row>(),
@@ -30,6 +31,7 @@ export function reset() {
   state.calls = [];
   state.replicateStatus = "processing";
   state.replicateInputs = [];
+  state.sttForms = [];
   state.replicateOutput = null;
   state.anthropicBodies = [];
   state.subscriptions.clear();
@@ -190,6 +192,10 @@ export async function mockFetch(input: string | URL | Request, init: RequestInit
   }
   if (url.host === "api.elevenlabs.io") {
     if (url.pathname === "/v1/speech-to-text") {
+      const fd = init.body as FormData;
+      const rec: Record<string, string[]> = {};
+      for (const [k, v] of fd.entries()) (rec[k] ??= []).push(typeof v === "string" ? v : "<file>");
+      state.sttForms.push(rec);
       return ok({ language_code: "en", text: "Hello world.", words: [{ text: "Hello", start: 0.1, end: 0.5, type: "word", speaker_id: "s0" }, { text: " ", start: 0.5, end: 0.6, type: "spacing" }, { text: "world.", start: 0.6, end: 1.0, type: "word", speaker_id: "s0" }] });
     }
     if (url.pathname === "/v1/audio-isolation" || url.pathname.startsWith("/v1/speech-to-speech/") || url.pathname.startsWith("/v1/text-to-speech/")) {

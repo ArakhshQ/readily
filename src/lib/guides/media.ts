@@ -6,7 +6,7 @@ export const MEDIA_GUIDES: Guides = {
     howTo: "How to trim a video online",
     steps: [
       "Drop one MP4, MOV or WebM video into the box above.",
-      "Play it and set where the clip should start and end.",
+      "Drag the two handles on the timeline to where the clip should start and end. The video jumps to each handle so you can see the exact frame.",
       "Choose Fast, original quality (instant, no quality loss) or Exact cut (frame-accurate, takes longer).",
       "Trim and download the shorter clip.",
     ],
@@ -181,7 +181,7 @@ export const MEDIA_GUIDES: Guides = {
     howTo: "How to trim, cut or crop an MP3",
     steps: [
       "Drop one MP3, WAV, M4A or OGG file into the box above.",
-      "Play it and press Use current time at the start of the part you want; do the same at the end. You can also type the times.",
+      "Drag the two blue handles on the sound wave to the start and end of the part you want. Press Play selection to listen to it.",
       "Turn on the fade if you want it to start and end gently.",
       "Choose MP3, WAV or M4A, then trim and download.",
     ],
@@ -332,8 +332,10 @@ export const MEDIA_GUIDES: Guides = {
     howTo: "How to transcribe audio and video to text",
     steps: [
       "Drop one audio file or video into the box above.",
-      "Start. The sound is converted to a compact file on your device, then transcribed. The language is detected automatically.",
-      "Copy the transcript, or download it as text or as SRT and VTT subtitles with timestamps.",
+      "Say how many people speak, and type their names if you like (for example “Interviewer, Sara”).",
+      "Choose Word for word (every “um” and repeat) or Clean (easier to read), and whether to show times.",
+      "Start. The language is detected automatically.",
+      "Copy the transcript, or download it as text, Word, or SRT and VTT subtitles.",
     ],
     sections: [
       {
@@ -345,6 +347,13 @@ export const MEDIA_GUIDES: Guides = {
           "Voice notes you'd rather read than listen to",
         ],
         p: [],
+      },
+      {
+        h: "Interviews with speaker labels",
+        p: [
+          "For an interview, meeting or podcast, each change of speaker starts a new line: “Interviewer: …”, then “Sara: …”. Saying how many people speak helps the AI tell voices apart, and names you type replace Speaker 1, Speaker 2 in the order people first speak.",
+          "Word for word keeps every “um”, repeat and false start, which researchers and lawyers often need. Clean leaves them out, so quotes are ready to use in an article.",
+        ],
       },
       {
         h: "Over 90 languages",
