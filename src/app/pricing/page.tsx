@@ -95,6 +95,47 @@ export default function Pricing() {
         <PlanCards />
       </Suspense>
 
+      <section className="section" aria-labelledby="alt-h">
+        <h2 id="alt-h">One subscription instead of five</h2>
+        <p className="compare-intro">
+          These jobs usually mean a separate app and a separate subscription for each. Readily Pro covers all five for{" "}
+          {PLAN_BY_ID.pro.price} a month, and the everyday tools stay free.
+        </p>
+        <div className="compare-scroll">
+          <table className="compare alt-table">
+            <thead>
+              <tr>
+                <th scope="col">The job</th>
+                <th scope="col">Usually needs</th>
+                <th scope="col" className="col-hi">On Readily</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ALTERNATIVES.map((a) => (
+                <tr key={a.job}>
+                  <th scope="row">
+                    <Link href={a.href}>{a.job}</Link>
+                  </th>
+                  <td>{a.usual}</td>
+                  <td>{a.plan}</td>
+                </tr>
+              ))}
+              <tr className="alt-total">
+                <th scope="row">All five</th>
+                <td>5 subscriptions</td>
+                <td>
+                  <strong>{PLAN_BY_ID.pro.price}/mo</strong> with Pro
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p className="alt-note">
+          Apps that do one job often do more of it. Readily&apos;s AI tools share one monthly pool of credits, so it suits people who
+          need a bit of everything.
+        </p>
+      </section>
+
       <section className="section" aria-labelledby="compare-h">
         <h2 id="compare-h">Every tool, plan by plan</h2>
         <p className="compare-intro">
@@ -158,47 +199,6 @@ export default function Pricing() {
             </tbody>
           </table>
         </div>
-      </section>
-
-      <section className="section" aria-labelledby="alt-h" style={{ paddingTop: 0 }}>
-        <h2 id="alt-h">One subscription instead of five</h2>
-        <p className="compare-intro">
-          These jobs usually mean a separate app and a separate subscription for each. Readily Pro covers all five for{" "}
-          {PLAN_BY_ID.pro.price} a month, and the everyday tools stay free.
-        </p>
-        <div className="compare-scroll">
-          <table className="compare alt-table">
-            <thead>
-              <tr>
-                <th scope="col">The job</th>
-                <th scope="col">Usually needs</th>
-                <th scope="col" className="col-hi">On Readily</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ALTERNATIVES.map((a) => (
-                <tr key={a.job}>
-                  <th scope="row">
-                    <Link href={a.href}>{a.job}</Link>
-                  </th>
-                  <td>{a.usual}</td>
-                  <td>{a.plan}</td>
-                </tr>
-              ))}
-              <tr className="alt-total">
-                <th scope="row">All five</th>
-                <td>5 subscriptions</td>
-                <td>
-                  <strong>{PLAN_BY_ID.pro.price}/mo</strong> with Pro
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <p className="alt-note">
-          Apps that do one job often do more of it. Readily&apos;s AI tools share one monthly pool of credits, so it suits people who
-          need a bit of everything.
-        </p>
       </section>
 
       <section className="section" aria-labelledby="pfaq" style={{ paddingTop: 0, paddingBottom: 0 }}>
