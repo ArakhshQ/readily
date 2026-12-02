@@ -76,7 +76,8 @@ function ago(iso: string | null): string {
 }
 const planName = (id: string | null) => (id ? PLAN_BY_ID[toPlanId(id)]?.name ?? id : "");
 const toolName = (slug: string) => TOOL_BY_SLUG[slug as ToolSlug]?.name ?? slug;
-const sourceName = (s: string) => (s === "direct" ? "Direct or unknown" : s.replace(/-(com|org|net|io|co|de|af|app|ai)$/, ".$1"));
+const sourceName = (s: string) =>
+  s === "direct" ? "Direct or unknown" : s.startsWith("ad-") ? `Ad: ${s.slice(3)}` : s.replace(/-(com|org|net|io|co|de|af|app|ai)$/, ".$1");
 
 /** Estimated monthly revenue from current paid plans (yearly plans spread over 12 months). */
 function monthlyRevenue(paid: Record<string, number> | null): number {
