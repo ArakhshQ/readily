@@ -35,8 +35,12 @@ function send(kind: "visit" | "view" | "tool", key: string) {
   if (KEY_RE.test(k)) publicRpc("track", { p_kind: kind, p_key: k });
 }
 
-/** Where the visitor came from: "direct", or the linking site, e.g. "google-com". */
+/** Where the visitor came from: an ad ("ad-instagram-ad1" from ?utm_source=instagram&utm_campaign=ad1),
+ * "direct", or the linking site, e.g. "google-com". */
 function source(): string {
+  const q = new URLSearchParams(location.search);
+  const utm = [q.get("utm_source"), q.get("utm_campaign")].filter(Boolean).join("-");
+  if (utm) return `ad-${utm}`.replace(/[^a-z0-9]+/gi, "-").replace(/-$/, "").toLowerCase().slice(0, 60);
   const ref = document.referrer;
   if (!ref) return "direct";
   try {
