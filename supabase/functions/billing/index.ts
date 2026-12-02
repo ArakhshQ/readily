@@ -22,9 +22,19 @@ async function portalUrl(profile: Profile): Promise<string> {
   return s.url;
 }
 
+/** True with a sandbox / test-mode key (sk_test_… or rk_test_…). */
+const testMode = () => /^(sk|rk)_test_/.test(Deno.env.get("STRIPE_SECRET_KEY") ?? "");
+
 /** The Stripe customer for this account, made on the first checkout and kept for later ones. */
 async function customerFor(userId: string, email: string | undefined, profile: Profile): Promise<string> {
-  if (profile.paddle_customer_id) return profile.paddle_customer_id;
+  if (profile.paddle_customer_id) {
+    // A customer from the sandbox doesn't exist once Stripe is live (and the other way round).
+    const existing = await stripe<{ id: string; deleted?: boolean }>("GET", `/customers/${profile.paddle_customer_id}`).catch((e) => {
+      if (e instanceof HttpError && e.status === 404) return null;
+      throw e;
+    });
+    if (existing && !existing.deleted) return existing.id;
+  }
   const footer = Deno.env.get("STRIPE_INVOICE_FOOTER");
   const c = await stripe<{ id: string }>("POST", "/customers", {
     email,
@@ -43,6 +53,15 @@ Deno.serve(async (req) => {
     const [profile] = await db.select<Profile>("profiles", `select=plan,billing_interval,paddle_customer_id,paddle_subscription_id,subscription_status&id=eq.${user.id}`);
     if (!profile) throw new HttpError(403, "Your account isn't ready yet. Log out and in again.");
     const active = Boolean(profile.paddle_subscription_id) && ["active", "trialing", "past_due"].includes(profile.subscription_status ?? "");
+
+    // While Stripe is in sandbox mode, only the testers' accounts can check out, so nobody
+    // can get a plan with a test card.
+    if (testMode()) {
+      const testers = (Deno.env.get("STRIPE_TEST_EMAILS") ?? "").toLowerCase().split(",").map((e) => e.trim()).filter(Boolean);
+      if (!user.email || !testers.includes(user.email.toLowerCase())) {
+        throw new HttpError(403, "Paid plans are being tested and open soon.");
+      }
+    }
 
     if (body.action === "portal") return json(req, { url: await portalUrl(profile) });
 

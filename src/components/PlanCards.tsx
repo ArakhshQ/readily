@@ -8,12 +8,14 @@ import { useState } from "react";
 import { useAuth } from "./AuthProvider";
 import { Check } from "./Icons";
 import { Message } from "./Message";
-import { paymentsEnabled, startCheckout, type Interval } from "@/lib/billing";
+import { startCheckout, type Interval } from "@/lib/billing";
+import { usePaymentsEnabled } from "@/lib/use-payments";
 import { PLANS, type PaidPlanId } from "@/lib/plans";
 
 const YEARLY_SAVING: Record<string, string> = { basic: "Save $10.88", pro: "Save $24.88", premium: "Save $60.88" };
 
 export function PlanCards() {
+  const paymentsEnabled = usePaymentsEnabled();
   const { session } = useAuth();
   const params = useSearchParams();
   const [interval, setInterval] = useState<Interval>("month");

@@ -179,6 +179,14 @@ if (flag("--small-business")) {
   console.log("  invoices will carry the small-business (§ 19 UStG) line");
 }
 
+// Sandbox: only these accounts (repository secret STRIPE_TEST_EMAILS, comma-separated) can check out.
+if (test) {
+  const testers = (process.env.STRIPE_TEST_EMAILS ?? "").trim();
+  if (!testers) console.log("  sandbox key: add the STRIPE_TEST_EMAILS secret so your test account can check out");
+  else console.log(`  sandbox: ${testers.split(",").length} tester account(s) can check out`);
+  if (testers) secrets.STRIPE_TEST_EMAILS = testers;
+}
+
 secrets.STRIPE_SECRET_KEY = KEY;
 secrets.SITE_URL = siteUrl;
 

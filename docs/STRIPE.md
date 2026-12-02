@@ -58,6 +58,19 @@ to Stripe. After the partner's part, everything runs from GitHub with an API key
 
    Save, then **Manual Deploy → Deploy latest commit**.
 
+## Testing in a Stripe sandbox first (optional)
+
+1. Partner: in Stripe, switch to the **sandbox** (top-left account menu), create a restricted key
+   there the same way (it starts with `rk_test_`) and send it over.
+2. GitHub secrets: `STRIPE_SECRET_KEY` = the sandbox key, and `STRIPE_TEST_EMAILS` = the email of
+   the Readily account you'll test with (comma-separated for several). Run **Set up Stripe**.
+3. Render: `NEXT_PUBLIC_PAYMENTS_ENABLED` = `test`. Visitors still see the waitlist; you open
+   `readilytools.com/pricing/?testpay=1` to see the buy buttons. Only the test emails can check out.
+4. Pay with Stripe's test card `4242 4242 4242 4242`, any future date, any 3 digits. Check the plan
+   switches on, Manage billing opens, and cancelling moves the account back to Free.
+5. To go live: replace `STRIPE_SECRET_KEY` with the live key, run **Set up Stripe** again, and set
+   `NEXT_PUBLIC_PAYMENTS_ENABLED` = `true` on Render.
+
 ## 4. Test with one real purchase
 
 1. Log in to readilytools.com, go to Pricing, buy **Basic monthly** with a real card (the

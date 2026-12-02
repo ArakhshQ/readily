@@ -247,3 +247,31 @@ Deno.test("webhook: a database outage asks Stripe to retry; a repeat is acknowle
   assertEquals(state.profiles[0].plan, "pro");
   assertEquals(await hook("customer.subscription.created", sub(), { id: "evt_outage" }), 200, "the duplicate is acknowledged");
 });
+
+Deno.test("sandbox mode: only the testers can check out", async () => {
+  reset();
+  Deno.env.set("STRIPE_SECRET_KEY", "rk_test_sandbox");
+  Deno.env.set("STRIPE_TEST_EMAILS", `Tester@Example.com, user-${UB}@example.com`);
+  try {
+    user(`user-${UA}`);
+    user(`user-${UB}`);
+    const no = await call(`user-${UA}`, { action: "checkout", plan: "basic", interval: "month" });
+    assertEquals(no.status, 403);
+    assert(String(no.body.error).includes("open soon"));
+    assertEquals(state.stripeBodies.length, 0, "nothing reached Stripe");
+    const yes = await call(`user-${UB}`, { action: "checkout", plan: "basic", interval: "month" });
+    assertEquals(yes.status, 200, JSON.stringify(yes.body));
+  } finally {
+    Deno.env.set("STRIPE_SECRET_KEY", "rk_live_test");
+    Deno.env.delete("STRIPE_TEST_EMAILS");
+  }
+});
+
+Deno.test("a customer left over from the sandbox is replaced by a new one", async () => {
+  reset();
+  user(`user-${UA}`, { paddle_customer_id: "cus_gone" });
+  const r = await call(`user-${UA}`, { action: "checkout", plan: "pro", interval: "month" });
+  assertEquals(r.status, 200, JSON.stringify(r.body));
+  assertEquals(state.profiles[0].paddle_customer_id, "cus_new");
+  assertEquals(state.stripeBodies.find((b) => b.path === "/checkout/sessions")!.body["customer"], "cus_new");
+});

@@ -1,7 +1,8 @@
 # One-click Stripe setup: creates Basic, Pro and Premium (monthly and yearly) in Stripe,
 # the webhook that tells Readily about payments and the Manage billing portal, then saves
 # the keys on the AI server. Run from Actions > "Set up Stripe" > Run workflow. Safe to run again.
-# Needs repository secrets: STRIPE_SECRET_KEY, SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF.
+# Needs repository secrets: STRIPE_SECRET_KEY, SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF
+# (and STRIPE_TEST_EMAILS while using a sandbox key). Run it again with the live key to go live.
 name: Set up Stripe
 
 on:
@@ -17,6 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+      # Sandbox only: the email(s) of the Readily account(s) allowed to test checkout.
+      STRIPE_TEST_EMAILS: ${{ secrets.STRIPE_TEST_EMAILS }}
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
       SITE_URL: ${{ vars.SITE_URL || 'https://readilytools.com' }}

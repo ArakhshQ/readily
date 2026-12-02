@@ -232,6 +232,8 @@ export async function mockFetch(input: string | URL | Request, init: RequestInit
     const path = url.pathname.replace(/^\/v1/, "");
     state.stripeBodies.push({ method, path, body });
     if (path === "/customers" && method === "POST") return ok({ id: "cus_new", email: body.email });
+    const cust = path.match(/^\/customers\/(cus_\w+)$/);
+    if (cust && method === "GET") return cust[1] === "cus_gone" ? ok({ error: { message: `No such customer: '${cust[1]}'` } }, 404) : ok({ id: cust[1] });
     if (path === "/checkout/sessions" && method === "POST") return ok({ id: "cs_1", url: "https://checkout.stripe.test/cs_1" });
     if (path === "/billing_portal/sessions" && method === "POST") return ok({ id: "bps_1", url: `https://billing.stripe.test/${body.customer}` });
     const sub = path.match(/^\/subscriptions\/(sub_\w+)$/);

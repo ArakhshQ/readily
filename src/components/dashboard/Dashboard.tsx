@@ -28,7 +28,8 @@ import {
 } from "@/lib/account";
 import { downloadBlob, formatBytes } from "@/lib/files";
 import { PAID_PLANS, PLAN_BY_ID, toPaidPlanId, type PaidPlanId } from "@/lib/plans";
-import { openPortal, paymentsEnabled, startCheckout } from "@/lib/billing";
+import { openPortal, startCheckout } from "@/lib/billing";
+import { usePaymentsEnabled } from "@/lib/use-payments";
 import { friendlyAuthError, getSupabase } from "@/lib/supabase";
 import { TOOL_BY_SLUG, type ToolSlug } from "@/lib/tools";
 
@@ -42,6 +43,7 @@ function when(iso: string): string {
 }
 
 export function Dashboard() {
+  const paymentsEnabled = usePaymentsEnabled();
   const { enabled, loading, session, signOut } = useAuth();
   const router = useRouter();
   const params = useSearchParams();
@@ -281,6 +283,7 @@ export function Dashboard() {
 }
 
 function PlanCard({ profile, onChange }: { profile: Profile | null; onChange: (p: Profile) => void }) {
+  const paymentsEnabled = usePaymentsEnabled();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   if (!profile) return null;
