@@ -12,7 +12,7 @@ const PROCESSORS = [
   ["Render", "Hosts the website.", "United States"],
   ["Supabase", "Accounts, saved files, history, AI job records and temporary AI files.", SITE.dataRegion || "The region of our Supabase project"],
   ["Brevo", "Account emails such as sign-up confirmation and password resets.", "European Union"],
-  ["Paddle (Paddle.com Market Ltd)", "Our reseller and merchant of record: checkout, payments, sales tax and VAT, invoices and subscriptions. Readily never receives your card or PayPal details.", "United Kingdom / worldwide"],
+  ["Stripe (Stripe Payments Europe, Ltd.)", "Checkout, payments, invoices, subscriptions and tax calculation. Readily never receives your card details.", "Ireland / EU, and the United States"],
   ["Anthropic (Claude)", "Text AI: summaries, questions about documents, translation and plain-words commands.", "United States"],
   ["ElevenLabs", "Voice AI: transcription, best-quality voice isolation, voiceover, voice changer and dubbing.", "United States / European Union"],
   ["Replicate", "GPU models: studio voice, photo upscaling, restoration, colorizing, photo editing, photo to video and video tools.", "United States"],
@@ -72,16 +72,16 @@ export default function Privacy() {
       <p>
         A file is only stored in your account when you press &ldquo;Save to my files&rdquo;. You can delete saved files, clear your history, or
         delete your whole account at any time from your dashboard. Deleting your account removes your saved files, history, AI job records and
-        profile. Payment records that the law requires (such as invoices) are kept by Paddle.
+        profile. Payment records that the law requires us to keep (such as invoices, for up to 10 years under German tax law) are kept in our Stripe account.
       </p>
 
       <h2>4. Payments</h2>
       <p>
-        Paid plans are sold through Paddle, our online reseller and merchant of record. You pay Paddle directly, by card or PayPal, in
-        Paddle&apos;s own secure checkout; your payment details never reach Readily. Paddle receives your email address, country and payment
-        details to take the payment and charge the right tax, under its own privacy policy. We receive your subscription status, plan, billing
-        period and a customer reference so we can turn your plan on, and Paddle sends us notices when a payment succeeds, fails or a plan
-        changes.
+        Payments are processed by Stripe. You type your card or other payment details into Stripe&apos;s own secure checkout; they never
+        reach Readily. Stripe receives your email address, billing address and payment details to take the payment, prevent fraud and work
+        out any tax. We receive your subscription status, plan, billing period and a customer reference so we can turn your plan on, and
+        Stripe sends us notices when a payment succeeds, fails or a plan changes. The legal basis is the performance of your contract (Art. 6(1)(b)
+        GDPR) and our legal duties to keep records (Art. 6(1)(c) GDPR).
       </p>
 
       <h2>5. Who processes data for us</h2>

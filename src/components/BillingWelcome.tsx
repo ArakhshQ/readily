@@ -1,6 +1,6 @@
 "use client";
 
-// Where Paddle sends people after paying. The plan switches on when Paddle's
+// Where Stripe sends people after paying. The plan switches on when Stripe's
 // webhook arrives (usually within seconds), so this page waits for it.
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";

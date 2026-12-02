@@ -14,7 +14,7 @@ You'll run a few commands in a terminal on your computer, inside the `readily` f
 Supabase > **SQL Editor** > New query > paste all of `supabase/schema.sql` > **Run**.
 
 It's safe to run again. It adds AI credits (every existing account gets its 20 trial
-credits), the AI job log, free-try tracking, Paddle billing fields and two private storage
+credits), the AI job log, free-try tracking, billing fields and two private storage
 buckets for AI files.
 
 ## 2. Connect the Supabase command line
@@ -52,23 +52,23 @@ npx supabase secrets set \
 ```bash
 npx supabase functions deploy ai
 npx supabase functions deploy billing
-npx supabase functions deploy paddle-webhook --no-verify-jwt
+npx supabase functions deploy stripe-webhook --no-verify-jwt
 ```
 
 Check it: log in on the site with a free account, open **Summarize PDF**, and summarize
 any PDF. It should take a few seconds and use 1 of your 20 trial credits.
 
-## 5. Payments (Paddle)
+## 5. Payments (Stripe)
 
-Paid plans are sold through Paddle, Readily's reseller and merchant of record. Follow
-**docs/PADDLE.md** step by step: business registration, Paddle account, Impressum details, keys,
-the "Set up Paddle" workflow, and one real test purchase.
+Paid plans are sold by the business through Stripe. Follow **docs/STRIPE.md** step by step:
+business registration, Stripe account, Impressum details, keys, the "Set up Stripe" workflow,
+and one real test purchase.
 
 ## 6. Contact email
 
 Render > Environment: set `NEXT_PUBLIC_CONTACT_EMAIL` (for example
 `hello@yourdomain.com`). It appears on the privacy, terms and refund pages, which
-Paddle and app stores expect. Redeploy.
+Stripe and app stores expect. Redeploy.
 
 ## 6b. Your admin page
 
@@ -106,7 +106,7 @@ that send Do Not Track.
 - [ ] Spending limits set in Anthropic, ElevenLabs and Replicate.
 - [ ] Ask a lawyer to review the privacy policy, terms and refund policy and add your
       business name and address.
-- [ ] Paddle approved and set up (docs/PADDLE.md), `NEXT_PUBLIC_PAYMENTS_ENABLED=true`.
+- [ ] Stripe verified and set up (docs/STRIPE.md), `NEXT_PUBLIC_PAYMENTS_ENABLED=true`.
 - [ ] Domain, Search Console and Brevo domain verified.
 
 ---
@@ -117,8 +117,8 @@ that send Do Not Track.
 - **Supabase**: accounts, database, private storage, and three edge functions:
   - `ai`: checks the plan and free tries, measures the real file length, takes credits,
     runs the AI, stores the result privately for 24 hours, refunds credits on failure.
-  - `billing`: prepares Paddle's checkout, switches plans, or opens Paddle's customer portal.
-  - `paddle-webhook`: the only thing that changes a plan or adds monthly credits.
+  - `billing`: opens Stripe's checkout, switches plans, or opens Stripe's customer portal.
+  - `stripe-webhook`: the only thing that changes a plan or adds monthly credits.
 - **Prices** live in `src/lib/tools-pro.ts` (website) and
   `supabase/functions/_shared/tools.ts` (server). The build fails if they disagree.
 

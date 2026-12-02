@@ -19,7 +19,7 @@ Everything stays in this one repo:
 - Tabs at the bottom: Home, Tools, Account. No website header, footer or guides.
 - **Nothing is sold in the app.** Pricing and checkout are hidden; plans bought on
   the website unlock after logging in. (Apple and Google take 15–30% of in-app sales
-  and don't allow Paddle inside apps.)
+  and don't allow outside payment systems inside apps.)
 - Downloads open the phone's share sheet (Save to Files, Photos, Drive, WhatsApp…).
 - Android: Share → Readily and Open with → Readily. iPhone: "Open in Readily" from
   Files, Mail and other apps.

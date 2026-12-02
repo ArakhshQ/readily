@@ -11,6 +11,8 @@ export const SITE = {
   businessName: (process.env.NEXT_PUBLIC_BUSINESS_NAME || "").trim(),
   // Where the Supabase project (accounts, saved files) is hosted, e.g. "European Union (Frankfurt)".
   // Copy it from Supabase > Project Settings > General and set NEXT_PUBLIC_SUPABASE_REGION on Render.
+  // Kleinunternehmer under § 19 UStG (no VAT): shows the note on terms, Impressum and invoices.
+  smallBusiness: process.env.NEXT_PUBLIC_SMALL_BUSINESS === "true",
   dataRegion: (process.env.NEXT_PUBLIC_SUPABASE_REGION || "").trim(),
   businessAddress: (process.env.NEXT_PUBLIC_BUSINESS_ADDRESS || "")
     .split(";")

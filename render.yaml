@@ -17,11 +17,14 @@ services:
         sync: false
       - key: NEXT_PUBLIC_SUPABASE_ANON_KEY
         sync: false
-      # Set to "true" once Paddle is set up (docs/PADDLE.md). Until then paid plans collect a waitlist.
+      # Set to "true" once Stripe is set up (docs/STRIPE.md). Until then paid plans collect a waitlist.
       - key: NEXT_PUBLIC_PAYMENTS_ENABLED
         sync: false
-      # Paddle's public client-side token (starts with live_). Not a secret.
-      - key: NEXT_PUBLIC_PADDLE_CLIENT_TOKEN
+      # "true" for a Kleinunternehmer (§ 19 UStG): shows the no-VAT note on terms and Impressum.
+      - key: NEXT_PUBLIC_SMALL_BUSINESS
+        sync: false
+      # Where Supabase hosts accounts and saved files, shown on the privacy page.
+      - key: NEXT_PUBLIC_SUPABASE_REGION
         sync: false
       # The business behind Readily, shown on the Impressum, terms and privacy pages.
       # Address lines are separated with semicolons, e.g. "Musterstr. 1; 10115 Berlin; Germany".
@@ -41,7 +44,7 @@ services:
         value: strict-origin-when-cross-origin
       - path: /*
         name: Permissions-Policy
-        value: camera=(), microphone=(), geolocation=(), payment=(self "https://buy.paddle.com" "https://sandbox-buy.paddle.com")
+        value: camera=(), microphone=(), geolocation=(), payment=(self)
       - path: /*
         name: X-Frame-Options
         value: SAMEORIGIN

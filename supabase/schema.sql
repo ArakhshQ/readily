@@ -857,9 +857,10 @@ grant execute on function public.admin_resolve_feedback(uuid, boolean) to authen
 grant execute on function public.admin_failed_jobs(integer, integer) to authenticated;
 grant execute on function public.admin_ai_health(integer) to authenticated;
 
--- =========================================================== Paddle payments
--- Paddle is the seller of record: it takes the payment, charges the right tax and
--- tells Readily (through the paddle-webhook function) when a plan starts, renews or ends.
+-- =========================================================== payments
+-- Stripe takes the payments and tells Readily (through the stripe-webhook function) when a
+-- plan starts, renews or ends. The paddle_* names are from when Paddle was used; the
+-- columns and apply_paddle_subscription now hold and apply Stripe ids and subscriptions.
 alter table public.profiles add column if not exists paddle_customer_id text unique;
 alter table public.profiles add column if not exists paddle_subscription_id text;
 alter table public.profiles add column if not exists billing_event_at timestamptz;

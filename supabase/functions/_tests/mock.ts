@@ -18,7 +18,7 @@ export const state = {
   anthropicBodies: [] as Row[],
   subscriptions: new Map<string, Row>(),
   rpcs: [] as { fn: string; args: Row }[],
-  paddleBodies: [] as { path: string; body: Row }[],
+  stripeBodies: [] as { method: string; path: string; body: Record<string, string> }[],
   dbDown: false,
 };
 
@@ -28,7 +28,7 @@ export function reset() {
   state.tool_trials = [];
   state.credit_events = [];
   state.billing_events = [];
-  state.paddleBodies = [];
+  state.stripeBodies = [];
   state.dbDown = false;
   state.storage.clear();
   state.calls = [];
@@ -225,16 +225,18 @@ export async function mockFetch(input: string | URL | Request, init: RequestInit
     }
   }
   if (url.host === "replicate.delivery") return ok(new Uint8Array([137, 80, 78, 71]), 200, { "content-type": "image/png" });
-  if (url.host === "api.paddle.com" || url.host === "sandbox-api.paddle.com") {
+  if (url.host === "api.stripe.com") {
     const auth = new Headers(init.headers).get("authorization") ?? "";
-    if (!auth.startsWith("Bearer pdl_")) return ok({ error: { code: "authentication_missing", detail: "bad key" } }, 401);
-    const body = method === "GET" ? {} : JSON.parse((await bodyText()) || "{}");
-    state.paddleBodies.push({ path: url.pathname, body });
-    const portal = url.pathname.match(/^\/customers\/(ctm_\w+)\/portal-sessions$/);
-    if (portal && method === "POST") return ok({ data: { id: "cpls_1", customer_id: portal[1], urls: { general: { overview: `https://customer-portal.paddle.test/${portal[1]}?subs=${(body.subscription_ids ?? []).join(",")}` }, subscriptions: [] } } }, 201);
-    const sub = url.pathname.match(/^\/subscriptions\/(sub_\w+)$/);
-    if (sub && method === "PATCH") return ok({ data: { id: sub[1], status: "active", items: (body.items ?? []).map((i: Row) => ({ price: { id: i.price_id } })) } });
-    if (sub) return state.subscriptions.has(sub[1]) ? ok({ data: state.subscriptions.get(sub[1]) }) : ok({ error: { code: "not_found", detail: "Subscription not found" } }, 404);
+    if (!/^Bearer (sk|rk)_/.test(auth)) return ok({ error: { message: "Invalid API Key provided" } }, 401);
+    const body = method === "GET" ? {} : Object.fromEntries(new URLSearchParams(await bodyText()));
+    const path = url.pathname.replace(/^\/v1/, "");
+    state.stripeBodies.push({ method, path, body });
+    if (path === "/customers" && method === "POST") return ok({ id: "cus_new", email: body.email });
+    if (path === "/checkout/sessions" && method === "POST") return ok({ id: "cs_1", url: "https://checkout.stripe.test/cs_1" });
+    if (path === "/billing_portal/sessions" && method === "POST") return ok({ id: "bps_1", url: `https://billing.stripe.test/${body.customer}` });
+    const sub = path.match(/^\/subscriptions\/(sub_\w+)$/);
+    if (sub && method === "POST") return ok({ ...(state.subscriptions.get(sub[1]) ?? { id: sub[1] }), status: "active" });
+    if (sub) return state.subscriptions.has(sub[1]) ? ok(state.subscriptions.get(sub[1])) : ok({ error: { message: `No such subscription: '${sub[1]}'` } }, 404);
   }
   throw new Error(`mock: unexpected request ${method} ${url.href}`);
 }
@@ -263,15 +265,17 @@ export function setEnv() {
     ANTHROPIC_API_KEY: "a",
     ELEVENLABS_API_KEY: "e",
     REPLICATE_API_TOKEN: "r",
-    PADDLE_API_KEY: "pdl_live_apikey_test",
-    PADDLE_WEBHOOK_SECRET: "pdl_ntfset_secret",
+    STRIPE_SECRET_KEY: "rk_live_test",
+    STRIPE_WEBHOOK_SECRET: "whsec_secret",
+    STRIPE_AUTOMATIC_TAX: "true",
+    STRIPE_INVOICE_FOOTER: "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.",
     SITE_URL: "https://readily.test",
-    PADDLE_PRICE_BASIC_MONTH: "pri_basic_m",
-    PADDLE_PRICE_BASIC_YEAR: "pri_basic_y",
-    PADDLE_PRICE_PRO_MONTH: "pri_pro_m",
-    PADDLE_PRICE_PRO_YEAR: "pri_pro_y",
-    PADDLE_PRICE_PREMIUM_MONTH: "pri_prem_m",
-    PADDLE_PRICE_PREMIUM_YEAR: "pri_prem_y",
+    STRIPE_PRICE_BASIC_MONTH: "price_basic_m",
+    STRIPE_PRICE_BASIC_YEAR: "price_basic_y",
+    STRIPE_PRICE_PRO_MONTH: "price_pro_m",
+    STRIPE_PRICE_PRO_YEAR: "price_pro_y",
+    STRIPE_PRICE_PREMIUM_MONTH: "price_prem_m",
+    STRIPE_PRICE_PREMIUM_YEAR: "price_prem_y",
   })) Deno.env.set(k, v);
   globalThis.fetch = mockFetch as typeof fetch;
 }

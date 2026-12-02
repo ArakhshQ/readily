@@ -34,26 +34,29 @@ export default function Terms() {
       <h2>3. Paid plans and billing</h2>
       <ul>
         <li>
-          Our order process is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record for all our orders. Paddle
-          provides all customer service inquiries and handles returns. Paddle&apos;s buyer terms also apply to your purchase.
+          Your contract for a paid plan is with {SITE.businessName || "the business that runs Readily"} (see the{" "}
+          <Link href="/impressum/">Impressum</Link>). Payments are processed by Stripe; Readily never sees your card details.
         </li>
         <li>Plans are billed in advance, monthly or yearly, and renew automatically until you cancel. You can pay by card or PayPal.</li>
-        <li>Prices are shown in US dollars. Paddle adds sales tax or VAT where required.</li>
+        <li>
+          Prices are shown in US dollars and are final prices.
+          {SITE.smallBusiness ? " As a small business under § 19 UStG we don't charge VAT." : " Any VAT or sales tax that applies is included."}
+        </li>
         <li>
           You can cancel at any time from your dashboard (&ldquo;Manage billing&rdquo;). You keep your plan until the end of the period you&apos;ve
           paid for, and it isn&apos;t renewed after that.
         </li>
         <li>
-          If you change plan, Paddle charges or credits the difference for the rest of the period. When you upgrade, you get the extra AI
+          If you change plan, we charge or credit the difference for the rest of the period. When you upgrade, you get the extra AI
           credits for the rest of the month; when you downgrade, your credits are capped at the new plan&apos;s amount.
         </li>
         <li>
-          If a renewal payment fails, Paddle tries again for a while and you keep your plan meanwhile; if it still can&apos;t be collected, your
+          If a renewal payment fails, we try again for a while and you keep your plan meanwhile; if it still can&apos;t be collected, your
           account moves to the Free plan.
         </li>
         <li>We&apos;ll tell you at least 30 days before any price change, and it applies from your next renewal.</li>
         <li>
-          Refunds are covered by our <Link href="/refunds/">refund policy</Link>.
+          Refunds and your 14-day right of withdrawal are covered by our <Link href="/refunds/">refund policy</Link>.
         </li>
       </ul>
 

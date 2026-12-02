@@ -38,10 +38,28 @@ export default function Refunds() {
         work and we couldn&apos;t fix it, contact us and we&apos;ll put it right, including with a refund.
       </p>
 
-      <h2>Your legal rights</h2>
+      <h2 id="withdrawal">Right of withdrawal (Widerrufsrecht)</h2>
       <p>
-        Some countries give you extra rights, such as a right to cancel a new subscription within 14 days. Nothing here takes those rights away.
+        If you are a consumer, you can withdraw from your contract for a paid plan within 14 days without giving a reason. The 14 days start on
+        the day you buy the plan. To withdraw, tell us clearly, for example by email
+        {SITE.contactEmail ? (
+          <>
+            {" "}to <a href={`mailto:${SITE.contactEmail}?subject=Withdrawal`}>{SITE.contactEmail}</a>
+          </>
+        ) : null}
+        {SITE.businessName ? ` or by post to ${SITE.businessName}${SITE.businessAddress.length ? `, ${SITE.businessAddress.join(", ")}` : ""}` : ""}
+        . You can use the sample text below, but you don&apos;t have to. Sending your message within the 14 days is enough.
       </p>
+      <p>
+        <strong>What happens then:</strong> we refund everything you paid for the plan within 14 days of receiving your message, to the same
+        card or account you paid with, at no cost to you. Because you asked us to start your plan straight away at checkout, we may keep an
+        amount in proportion to the part of the plan you had already used when you withdrew.
+      </p>
+      <p>
+        <strong>Sample withdrawal text:</strong> &ldquo;I hereby withdraw from my contract for the Readily [plan name] plan, bought on [date].
+        Name: … Address: … Email used for my account: … Date: …&rdquo;
+      </p>
+      <p>Our 14-day refund above is in addition to this right and often gives you more. Nothing here takes away other rights the law gives you.</p>
 
       <h2>How to ask</h2>
       <p>
@@ -52,9 +70,8 @@ export default function Refunds() {
         ) : (
           "Reply to your payment receipt email"
         )}
-        , and we&apos;ll answer within 2 working days. Plans are sold through Paddle, our reseller and merchant of record, so approved refunds
-        are paid by Paddle back to the card or PayPal account you used, and usually arrive within 5 to 10 days. You can also contact Paddle
-        directly through the link in your receipt email.
+        , and we&apos;ll answer within 2 working days. Approved refunds go back to the card or account you paid with through our payment
+        provider, Stripe, and usually arrive within 5 to 10 days.
       </p>
     </div>
   );

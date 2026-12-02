@@ -37,11 +37,14 @@ export default function Impressum() {
           </p>
           <h2>Verbraucherstreitbeilegung</h2>
           <p>Wir sind nicht bereit oder verpflichtet, an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen.</p>
+          {SITE.smallBusiness && (
+            <>
+              <h2>Umsatzsteuer</h2>
+              <p>Kleinunternehmer gemäß § 19 UStG; es wird keine Umsatzsteuer berechnet.</p>
+            </>
+          )}
           <h2>Payments</h2>
-          <p>
-            Paid plans are sold by our online reseller Paddle.com, the merchant of record for all orders, which handles payment, tax, invoices and
-            refunds.
-          </p>
+          <p>Paid plans are sold by the business named above. Payments are processed by Stripe Payments Europe, Ltd.</p>
         </>
       ) : (
         <p>{email ? <>For legal questions, email <a href={`mailto:${email}`}>{email}</a>.</> : "Our legal details will appear here shortly."}</p>
