@@ -47,7 +47,7 @@ export const PRO_TOOLS: Tool[] = [
     input: "image",
     level: 1,
     engine: "device",
-    keywords: ["remove background", "background remover", "transparent png", "cut out", "remove bg", "product photo", "white background", "remove background from photo", "transparent background"],
+    keywords: ["remove background", "background remover", "transparent png", "cut out", "remove bg", "remove.bg alternative", "product photo", "white background", "remove background from photo", "transparent background"],
     accept: IMAGE,
     acceptLabel: "JPG, PNG or WebP images",
     multiple: true,
@@ -56,6 +56,7 @@ export const PRO_TOOLS: Tool[] = [
       { q: "What do I get back?", a: "A PNG with a transparent background, or a JPG on white or any colour you pick." },
       { q: "Does it work for products as well as people?", a: "Yes. It finds the main subject of the photo, whether that's a person, an animal or an object." },
       { q: "Is my photo uploaded?", a: "No. The AI runs on your device." },
+      { q: "remove.bg closed. Can I use this instead?", a: "Yes. remove.bg's website closed on December 1, 2026; this tool does the same kind of cutout in your browser, including many photos at once. Readily isn't affiliated with remove.bg." },
     ],
   },
   {
