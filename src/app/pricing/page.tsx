@@ -53,7 +53,7 @@ const FAQ = [
   },
   {
     q: "Can I get a refund?",
-    a: "If something isn't right, email us within 14 days of your first payment and we'll refund it. See the refund policy for details.",
+    a: "For monthly plans, ask within 7 days of a payment and we refund half of it; your plan and credits stay until the end of that month. Each person can do this twice. Yearly plans aren't refunded, but you can cancel any time and keep the plan until the year ends. See the refund policy for details, including your right of withdrawal.",
   },
   {
     q: "Do AI tools upload my files?",

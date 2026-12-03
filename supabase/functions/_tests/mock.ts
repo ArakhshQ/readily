@@ -8,6 +8,10 @@ export const state = {
   tool_trials: [] as Row[],
   credit_events: [] as Row[],
   billing_events: [] as Row[],
+  refunds: [] as Row[],
+  invoices: [] as Row[],
+  stripeRefundFails: false,
+  stripeHeaders: [] as Record<string, string>[],
   storage: new Map<string, Uint8Array>(),
   calls: [] as string[],
   replicateStatus: "processing" as string,
@@ -28,6 +32,10 @@ export function reset() {
   state.tool_trials = [];
   state.credit_events = [];
   state.billing_events = [];
+  state.refunds = [];
+  state.invoices = [];
+  state.stripeRefundFails = false;
+  state.stripeHeaders = [];
   state.stripeBodies = [];
   state.dbDown = false;
   state.storage.clear();
@@ -145,6 +153,7 @@ export async function mockFetch(input: string | URL | Request, init: RequestInit
         const row = JSON.parse(await bodyText());
         if (rest[2] === "billing_events" && state.dbDown) return ok({ message: "connection lost" }, 503);
         if (rest[2] === "billing_events" && table.some((r) => r.id === row.id)) return ok({ message: "duplicate key" }, 409);
+        if (rest[2] === "refunds" && table.some((r) => r.invoice_id === row.invoice_id)) return ok({ message: "duplicate key" }, 409);
         const full = { id: row.id ?? crypto.randomUUID(), created_at: new Date().toISOString(), output: null, output_path: null, ...row };
         table.push(full);
         return ok([full], 201);
@@ -231,13 +240,29 @@ export async function mockFetch(input: string | URL | Request, init: RequestInit
     const body = method === "GET" ? {} : Object.fromEntries(new URLSearchParams(await bodyText()));
     const path = url.pathname.replace(/^\/v1/, "");
     state.stripeBodies.push({ method, path, body });
+    state.stripeHeaders.push(Object.fromEntries(new Headers(init.headers)));
+    if (path === "/invoices" && method === "GET") {
+      const subId = url.searchParams.get("subscription");
+      return ok({ data: state.invoices.filter((i) => i.subscription === subId) });
+    }
+    if (path === "/refunds" && method === "POST") {
+      if (state.stripeRefundFails) return ok({ error: { type: "permission_error", message: "The provided key 'rk_live_***' does not have the required permissions for this endpoint" } }, 403);
+      return ok({ id: `re_${body.payment_intent}`, status: "succeeded", amount: Number(body.amount) });
+    }
     if (path === "/customers" && method === "POST") return ok({ id: "cus_new", email: body.email });
     const cust = path.match(/^\/customers\/(cus_\w+)$/);
     if (cust && method === "GET") return cust[1] === "cus_gone" ? ok({ error: { message: `No such customer: '${cust[1]}'` } }, 404) : ok({ id: cust[1] });
     if (path === "/checkout/sessions" && method === "POST") return ok({ id: "cs_1", url: "https://checkout.stripe.test/cs_1" });
     if (path === "/billing_portal/sessions" && method === "POST") return ok({ id: "bps_1", url: `https://billing.stripe.test/${body.customer}` });
     const sub = path.match(/^\/subscriptions\/(sub_\w+)$/);
-    if (sub && method === "POST") return ok({ ...(state.subscriptions.get(sub[1]) ?? { id: sub[1] }), status: "active" });
+    if (sub && method === "POST") {
+      const cur = { ...(state.subscriptions.get(sub[1]) ?? { id: sub[1] }), status: "active" } as Row;
+      if (body.cancel_at_period_end === "true") {
+        cur.cancel_at_period_end = true;
+        state.subscriptions.set(sub[1], cur);
+      }
+      return ok(cur);
+    }
     if (sub) return state.subscriptions.has(sub[1]) ? ok(state.subscriptions.get(sub[1])) : ok({ error: { message: `No such subscription: '${sub[1]}'` } }, 404);
   }
   throw new Error(`mock: unexpected request ${method} ${url.href}`);

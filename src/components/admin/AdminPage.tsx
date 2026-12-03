@@ -373,6 +373,7 @@ interface DayTotals {
   credits: number;
   new_subscriptions: number;
   cancellations: number;
+  refunds?: number;
   feedback: number;
 }
 type Counted = { key: string; count: number };
@@ -483,7 +484,7 @@ function DailyActivity({ tick }: { tick: number }) {
       value: cur?.new_subscriptions,
       prev: prev?.new_subscriptions,
       week: week?.new_subscriptions,
-      extra: cur?.cancellations ? `${n(cur.cancellations)} cancelled` : undefined,
+      extra: [cur?.cancellations ? `${n(cur.cancellations)} cancelled` : "", cur?.refunds ? `${n(cur.refunds)} refunded` : ""].filter(Boolean).join(", ") || undefined,
     },
     { label: "Feedback", value: cur?.feedback, prev: prev?.feedback, week: week?.feedback },
   ];

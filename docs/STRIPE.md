@@ -37,7 +37,7 @@ to Stripe. After the partner's part, everything runs from GitHub with an API key
 5. **Settings → Payment methods** (optional): turn on PayPal, SEPA Direct Debit or others.
 6. **Developers → API keys → Create restricted key**, name `Readily GitHub`, with these set to
    **Write**: Products, Prices, Customers, Checkout Sessions, Subscriptions, Customer portal,
-   Webhook Endpoints; and **Read**: Invoices, Tax Settings. Create it and copy the key
+   Webhook Endpoints, Refunds; and **Read**: Invoices, Tax Settings. Create it and copy the key
    (`rk_live_…`); Stripe shows it once.
 7. Send that key to the developer privately (Signal with disappearing messages, or read it out
    on a call). Never by email, never in any AI chat.
@@ -80,9 +80,29 @@ to Stripe. After the partner's part, everything runs from GitHub with an API key
 3. Partner, in the Stripe app or dashboard: **Payments** → the payment → **Refund**, then
    **Subscriptions** → the subscription → **Cancel immediately**. The account goes back to Free.
 
+## Refund policy (automatic)
+
+The policy on /refunds/: monthly plans get **half** of a payment back if asked within **7 days**
+of it, at most **twice per person**; the plan and its credits stay until the end of that month
+and then it doesn't renew. **Yearly plans aren't refunded.** Customers ask with "Request a
+refund" on their dashboard; the billing function checks the rules and makes the refund in
+Stripe, so nobody has to do it by hand and nobody gets a full refund by mistake.
+
+For this the restricted key needs **Refunds: Write**. To add it to the existing key (the key
+itself doesn't change): Developers → API keys → **⋯** next to "Readily GitHub" → **Edit key** →
+Refunds: **Write** → Save. Without it, the button tells the customer to email instead.
+
+Stripe has no setting that limits refunds: customers can't refund themselves, only the account
+owner can (and the app, with the key above). Card disputes (chargebacks) go through the
+customer's bank and can't be switched off; answer them in Stripe with the customer's usage.
+
 ## Day to day (partner, in the Stripe phone app)
 
-- Refund requests: Payments → Refund, then cancel the subscription.
+- Don't refund by hand except for the cases below; send customers to "Request a refund".
+- A charge made by mistake or twice: Payments → the payment → Refund the full amount.
+- A **withdrawal** (Widerruf, an EU customer's legal right within 14 days of buying): refund
+  the payment minus the share already used (e.g. used 3 of 30 days → keep 10%), then
+  Subscriptions → the subscription → **Cancel immediately** so the plan and credits end.
 - Payouts arrive in the bank account automatically (weekly or daily, set in Settings → Payouts).
 - If Stripe asks for more information, answer it the same week.
 

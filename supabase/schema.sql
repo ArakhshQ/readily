@@ -731,6 +731,7 @@ begin
           'credits', (select coalesce(sum(j.credits), 0) from public.ai_jobs j where j.created_at >= x.day and j.created_at < x.day + 1 and j.status = 'succeeded'),
           'new_subscriptions', (select count(*) from public.billing_events b where b.created_at >= x.day and b.created_at < x.day + 1 and b.type = 'customer.subscription.created'),
           'cancellations', (select count(*) from public.billing_events b where b.created_at >= x.day and b.created_at < x.day + 1 and b.type = 'customer.subscription.deleted'),
+          'refunds', (select count(*) from public.refunds r where r.created_at >= x.day and r.created_at < x.day + 1 and r.status = 'succeeded'),
           'feedback', (select count(*) from public.feedback f where f.created_at >= x.day and f.created_at < x.day + 1)
         ) v
         from (select d as day union all select d - 1 union all select d - 7) x
@@ -951,6 +952,26 @@ create table if not exists public.billing_events (
 );
 alter table public.billing_events enable row level security;
 revoke all on public.billing_events from anon, authenticated;
+
+-- Refunds given under the refund policy (half of a monthly payment, at most two per
+-- person). Written only by the billing function; kept by email too, so deleting the
+-- account and signing up again doesn't reset the count.
+create table if not exists public.refunds (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users (id) on delete set null,
+  email text,
+  invoice_id text not null unique,
+  stripe_refund_id text,
+  amount integer not null,
+  currency text not null,
+  plan text,
+  status text not null default 'pending',
+  created_at timestamptz not null default now()
+);
+create index if not exists refunds_user_idx on public.refunds (user_id);
+create index if not exists refunds_email_idx on public.refunds (email);
+alter table public.refunds enable row level security;
+revoke all on public.refunds from anon, authenticated;
 
 -- Applies a Paddle subscription to an account. Returns 'applied', or why it was skipped:
 --   'stale' - an older notification arriving after a newer one (Paddle doesn't promise order)

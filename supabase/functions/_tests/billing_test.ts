@@ -275,3 +275,101 @@ Deno.test("a customer left over from the sandbox is replaced by a new one", asyn
   assertEquals(state.profiles[0].paddle_customer_id, "cus_new");
   assertEquals(state.stripeBodies.find((b) => b.path === "/checkout/sessions")!.body["customer"], "cus_new");
 });
+
+// ---------------------------------------------------------------- refunds
+const nowS = () => Math.floor(Date.now() / 1000);
+function paying(over: Record<string, unknown> = {}, price = "price_basic_m") {
+  reset();
+  user(`user-${UA}`, { plan: "basic", credits: 150, paddle_customer_id: "cus_1", paddle_subscription_id: "sub_1", subscription_status: "active", billing_interval: "month", ...over });
+  live(sub({}, price));
+}
+const invoice = (over: Record<string, unknown> = {}) =>
+  state.invoices.push({ id: `in_${state.invoices.length + 1}`, subscription: "sub_1", status: "paid", amount_paid: 499, currency: "usd", billing_reason: "subscription_cycle", payment_intent: `pi_${state.invoices.length + 1}`, status_transitions: { paid_at: nowS() - 2 * 86400 }, created: nowS() - 2 * 86400, ...over });
+
+Deno.test("refund: half of a monthly payment within 7 days; the plan runs to the end of the month", async () => {
+  paying();
+  invoice();
+  const q = await call(`user-${UA}`, { action: "refund-quote" });
+  assertEquals(q.body.eligible, true, JSON.stringify(q.body));
+  assertEquals(q.body.amount, 250);
+  assertEquals(q.body.left, 2);
+  const r = await call(`user-${UA}`, { action: "refund" });
+  assertEquals(r.status, 200, JSON.stringify(r.body));
+  assertEquals(r.body.amount, 250);
+  const re = state.stripeBodies.find((b) => b.path === "/refunds")!;
+  assertEquals(re.body.payment_intent, "pi_1");
+  assertEquals(re.body.amount, "250");
+  assert(state.stripeHeaders.some((h) => h["idempotency-key"] === "readily-refund-in_1"), "sent with an idempotency key");
+  assertEquals(state.refunds.length, 1);
+  assertEquals(state.refunds[0].status, "succeeded");
+  assertEquals(state.refunds[0].email, `user-${UA}@example.com`);
+  const stop = state.stripeBodies.find((b) => b.path === "/subscriptions/sub_1" && b.method === "POST")!;
+  assertEquals(stop.body.cancel_at_period_end, "true", "won't renew");
+  const p = state.profiles[0];
+  assertEquals(p.plan, "basic", "plan stays for the month");
+  assertEquals(p.credits, 150, "credits stay for the month");
+  assertEquals(p.cancel_at_period_end, true);
+  // Same payment again: refused, nothing more sent to Stripe.
+  const again = await call(`user-${UA}`, { action: "refund" });
+  assertEquals(again.status, 409);
+  assert(String(again.body.error).includes("already been refunded"));
+  assertEquals(state.stripeBodies.filter((b) => b.path === "/refunds").length, 1);
+});
+
+Deno.test("refund: not after 7 days, not for yearly plans, not for plan-switch charges", async () => {
+  paying();
+  invoice({ status_transitions: { paid_at: nowS() - 8 * 86400 }, created: nowS() - 8 * 86400 });
+  let q = await call(`user-${UA}`, { action: "refund-quote" });
+  assertEquals(q.body.eligible, false);
+  assert(String(q.body.reason).includes("within 7 days"), q.body.reason);
+  const r = await call(`user-${UA}`, { action: "refund" });
+  assertEquals(r.status, 409);
+  assertEquals(state.stripeBodies.filter((b) => b.path === "/refunds").length, 0);
+
+  paying({ billing_interval: "year" }, "price_basic_y");
+  invoice({ amount_paid: 4900 });
+  q = await call(`user-${UA}`, { action: "refund-quote" });
+  assertEquals(q.body.eligible, false);
+  assert(String(q.body.reason).includes("Yearly plans can't be refunded"), q.body.reason);
+
+  paying();
+  invoice({ billing_reason: "subscription_update", amount_paid: 700 });
+  q = await call(`user-${UA}`, { action: "refund-quote" });
+  assertEquals(q.body.eligible, false, "a plan-switch top-up isn't a monthly payment");
+
+  reset();
+  user(`user-${UA}`);
+  q = await call(`user-${UA}`, { action: "refund-quote" });
+  assertEquals(q.body.eligible, false);
+  assert(String(q.body.reason).includes("don't have a paid plan"));
+});
+
+Deno.test("refund: at most two per person, counted by email too", async () => {
+  paying();
+  invoice();
+  state.refunds.push({ id: "r1", user_id: `user-${UA}`, email: `user-${UA}@example.com`, invoice_id: "in_old1", status: "succeeded" });
+  let q = await call(`user-${UA}`, { action: "refund-quote" });
+  assertEquals(q.body.eligible, true);
+  assertEquals(q.body.left, 1);
+  // A second one from an earlier, deleted account with the same email.
+  state.refunds.push({ id: "r2", user_id: null, email: `user-${UA}@example.com`, invoice_id: "in_old2", status: "succeeded" });
+  q = await call(`user-${UA}`, { action: "refund-quote" });
+  assertEquals(q.body.eligible, false);
+  assert(String(q.body.reason).includes("2 refunds"), q.body.reason);
+  const r = await call(`user-${UA}`, { action: "refund" });
+  assertEquals(r.status, 409);
+  assertEquals(state.stripeBodies.filter((b) => b.path === "/refunds").length, 0);
+});
+
+Deno.test("refund: if Stripe won't refund (key without the permission), nothing is recorded and the plan keeps renewing", async () => {
+  paying();
+  invoice();
+  state.stripeRefundFails = true;
+  const r = await call(`user-${UA}`, { action: "refund" });
+  assertEquals(r.status, 503);
+  assert(String(r.body.error).includes("Email us"), r.body.error);
+  assert(!String(r.body.error).includes("rk_"), "no key details shown");
+  assertEquals(state.refunds.length, 0, "the claim is undone so it can be tried again");
+  assertEquals(state.stripeBodies.filter((b) => b.path === "/subscriptions/sub_1" && b.method === "POST").length, 0);
+  assertEquals(state.profiles[0].cancel_at_period_end ?? false, false);
+});

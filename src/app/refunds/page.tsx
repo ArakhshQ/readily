@@ -4,7 +4,7 @@ import { SITE } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Refund and Cancellation Policy",
-  description: "How to cancel a Readily Basic, Pro or Premium plan, what happens to your credits, and when you can get a refund for a subscription payment.",
+  description: "How to cancel a Readily plan, the half refund on monthly payments within 7 days, why yearly plans aren't refunded, and your right of withdrawal.",
   alternates: { canonical: "/refunds/" },
 };
 
@@ -12,7 +12,7 @@ export default function Refunds() {
   return (
     <div className="wrap narrow prose">
       <h1>Refund and Cancellation Policy</h1>
-      <p className="updated">Last updated November 16, 2026</p>
+      <p className="updated">Last updated December 3, 2026</p>
 
       <h2>Cancel any time</h2>
       <p>
@@ -20,22 +20,30 @@ export default function Refunds() {
         stays on until the end of the period you&apos;ve paid for, and you won&apos;t be charged again. The free tools keep working either way.
       </p>
 
-      <h2>14-day refund on your first payment</h2>
+      <h2>Monthly plans: half back within 7 days</h2>
       <p>
-        If Readily isn&apos;t right for you, ask within 14 days of your first payment for a plan and we&apos;ll refund it in full, as long as
-        you&apos;ve used fewer than half of that month&apos;s AI credits. This applies once per person.
+        If you ask within 7 days of a monthly payment (your first one or a renewal), we refund half of that payment. Your plan and its AI
+        credits stay on until the end of that month, and then the plan ends instead of renewing.
       </p>
+      <ul>
+        <li>Each person can get this refund at most twice, across all their Readily accounts.</li>
+        <li>It covers the monthly payment itself, not the extra charged when you switch to a bigger plan mid-month.</li>
+        <li>
+          Ask with &ldquo;Request a refund&rdquo; on your <Link href="/dashboard/">dashboard</Link>. It shows the amount first, and the money is
+          sent back straight away.
+        </li>
+      </ul>
 
       <h2>Yearly plans</h2>
       <p>
-        If you cancel a yearly plan within 14 days of paying, we&apos;ll refund it in full under the same conditions. After that, you keep the
-        plan until the end of the year and it won&apos;t renew.
+        Yearly plans aren&apos;t refunded. You can cancel at any time: the plan then stays on until the end of the year you&apos;ve paid for and
+        doesn&apos;t renew. Your right of withdrawal below still applies.
       </p>
 
       <h2>When something goes wrong</h2>
       <p>
-        If an AI job fails, its credits are returned automatically. If you were charged by mistake, charged twice, or a tool you pay for didn&apos;t
-        work and we couldn&apos;t fix it, contact us and we&apos;ll put it right, including with a refund.
+        If an AI job fails, its credits are returned automatically. If you were charged by mistake or charged twice, contact us and we&apos;ll
+        refund that charge in full.
       </p>
 
       <h2 id="withdrawal">Right of withdrawal (Widerrufsrecht)</h2>
@@ -51,27 +59,28 @@ export default function Refunds() {
         . You can use the sample text below, but you don&apos;t have to. Sending your message within the 14 days is enough.
       </p>
       <p>
-        <strong>What happens then:</strong> we refund everything you paid for the plan within 14 days of receiving your message, to the same
-        card or account you paid with, at no cost to you. Because you asked us to start your plan straight away at checkout, we may keep an
-        amount in proportion to the part of the plan you had already used when you withdrew.
+        <strong>What happens then:</strong> your plan ends, along with its AI credits, and we refund what you paid for it within 14 days of
+        receiving your message, to the same card or account you paid with, at no cost to you. Because you asked us to start your plan straight
+        away at checkout, we keep an amount in proportion to the part of the plan you had already used when you withdrew.
       </p>
       <p>
         <strong>Sample withdrawal text:</strong> &ldquo;I hereby withdraw from my contract for the Readily [plan name] plan, bought on [date].
         Name: … Address: … Email used for my account: … Date: …&rdquo;
       </p>
-      <p>Our 14-day refund above is in addition to this right and often gives you more. Nothing here takes away other rights the law gives you.</p>
+      <p>Nothing in this policy takes away this right or any other right the law gives you.</p>
 
       <h2>How to ask</h2>
       <p>
+        For the monthly refund, use &ldquo;Request a refund&rdquo; on your <Link href="/dashboard/">dashboard</Link>. For anything else,{" "}
         {SITE.contactEmail ? (
           <>
-            Email <a href={`mailto:${SITE.contactEmail}?subject=Refund`}>{SITE.contactEmail}</a> from your account&apos;s email address
+            email <a href={`mailto:${SITE.contactEmail}?subject=Refund`}>{SITE.contactEmail}</a> from your account&apos;s email address
           </>
         ) : (
-          "Reply to your payment receipt email"
+          "reply to your payment receipt email"
         )}
-        , and we&apos;ll answer within 2 working days. Approved refunds go back to the card or account you paid with through our payment
-        provider, Stripe, and usually arrive within 5 to 10 days.
+        , and we&apos;ll answer within 2 working days. Refunds go back to the card or account you paid with through our payment provider,
+        Stripe, and usually arrive within 5 to 10 days.
       </p>
     </div>
   );

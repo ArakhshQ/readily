@@ -4627,3 +4627,27 @@ select.input {
   white-space: nowrap;
   font-size: 13px;
 }
+
+/* Dashboard: refund request */
+.refund-link {
+  margin-top: 10px;
+  font-size: 14px;
+}
+.refund-box {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.refund-box p {
+  margin: 0;
+}
+.refund-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}

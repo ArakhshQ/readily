@@ -1,5 +1,7 @@
 // Starts a Stripe checkout for a plan, switches an existing subscription to another plan,
-// or opens Stripe's customer portal (payment method, invoices, cancel).
+// opens Stripe's customer portal (payment method, invoices, cancel), or gives the
+// refund the refund policy allows (/refunds/): half of a monthly payment, asked for within
+// 7 days of it, at most twice per person. Yearly plans have no refund.
 // Deploy: supabase functions deploy billing
 import { HttpError, cors, env, json } from "../_shared/http.ts";
 import * as db from "../_shared/db.ts";
@@ -45,6 +47,136 @@ async function customerFor(userId: string, email: string | undefined, profile: P
   return c.id;
 }
 
+// ---------------------------------------------------------------- refunds
+
+export const REFUND_DAYS = 7;
+export const MAX_REFUNDS = 2;
+
+interface Invoice {
+  id: string;
+  status: string;
+  amount_paid: number;
+  currency: string;
+  billing_reason: string | null;
+  payment_intent: string | null;
+  status_transitions?: { paid_at?: number | null };
+  created: number;
+}
+
+type Quote =
+  | { ok: true; invoice: Invoice; amount: number; currency: string; paidAt: string; endsAt: string | null; plan: string; left: number }
+  | { ok: false; reason: string; paidAt?: string };
+
+const shortDate = (unix: number) => new Date(unix * 1000).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+
+/** Whether this account can have a refund now, and how much. Nothing changes here. */
+async function refundQuote(userId: string, email: string | undefined, profile: Profile, active: boolean, now = Date.now()): Promise<Quote> {
+  if (!active || !profile.paddle_subscription_id) return { ok: false, reason: "You don't have a paid plan to refund." };
+
+  // Counted by account and by email, so a new account with the same email doesn't start over.
+  const refunds = (q: string) =>
+    db.select<{ id: string }>("refunds", q).catch((e) => {
+      console.error("refunds table", e instanceof Error ? e.message : e);
+      throw new HttpError(503, "Refunds can't be made automatically yet. Email us and we'll do it by hand.");
+    });
+  const mine = await refunds(`select=id&user_id=eq.${userId}`);
+  const byEmail = email ? await refunds(`select=id&email=eq.${encodeURIComponent(email.toLowerCase())}`) : [];
+  const used = new Set([...mine, ...byEmail].map((r) => r.id)).size;
+  if (used >= MAX_REFUNDS) return { ok: false, reason: `You've already had ${MAX_REFUNDS} refunds, the most we give per person.` };
+
+  const sub = await stripe<Subscription>("GET", `/subscriptions/${profile.paddle_subscription_id}`);
+  const d = describe(sub);
+  if (d.interval === "year") {
+    return {
+      ok: false,
+      reason: "Yearly plans can't be refunded. You can cancel in Manage billing: your plan then stays on until the end of the year you've paid for and doesn't renew.",
+    };
+  }
+  if (d.interval !== "month") return { ok: false, reason: "This plan can't be refunded here. Email us and we'll look at it." };
+
+  // The payment for the current month: the first one or a renewal, not a plan-switch top-up.
+  const list = await stripe<{ data: Invoice[] }>("GET", `/invoices?subscription=${encodeURIComponent(sub.id)}&status=paid&limit=10`);
+  const inv = (list.data ?? [])
+    .filter((i) => i.status === "paid" && i.amount_paid > 0 && (i.billing_reason === "subscription_create" || i.billing_reason === "subscription_cycle"))
+    .sort((a, b) => (b.status_transitions?.paid_at ?? b.created) - (a.status_transitions?.paid_at ?? a.created))[0];
+  if (!inv) return { ok: false, reason: "We couldn't find a payment to refund. Email us and we'll look at it." };
+  const paid = inv.status_transitions?.paid_at ?? inv.created;
+  if (now / 1000 - paid > REFUND_DAYS * 86400) {
+    return { ok: false, reason: `Refunds can be asked for within ${REFUND_DAYS} days of a monthly payment. Your last payment was on ${shortDate(paid)}.`, paidAt: new Date(paid * 1000).toISOString() };
+  }
+  const done = await db.select<{ id: string }>("refunds", `select=id&invoice_id=eq.${encodeURIComponent(inv.id)}`);
+  if (done.length) return { ok: false, reason: "This payment has already been refunded." };
+  if (!inv.payment_intent) return { ok: false, reason: "This payment can't be refunded automatically. Email us and we'll sort it out." };
+
+  return {
+    ok: true,
+    invoice: inv,
+    amount: Math.round(inv.amount_paid / 2),
+    currency: inv.currency,
+    paidAt: new Date(paid * 1000).toISOString(),
+    endsAt: d.periodEnd,
+    plan: d.plan ?? profile.plan,
+    left: MAX_REFUNDS - used,
+  };
+}
+
+/** Pays the refund back through Stripe and lets the plan run to the end of the month. */
+async function giveRefund(userId: string, email: string | undefined, profile: Profile, active: boolean) {
+  const q = await refundQuote(userId, email, profile, active);
+  if (!q.ok) throw new HttpError(409, q.reason);
+
+  // Claimed in the database first (one row per payment), so a double click can't pay twice.
+  let row: { id: string };
+  try {
+    row = await db.insert<{ id: string }>("refunds", {
+      user_id: userId,
+      email: email?.toLowerCase() ?? null,
+      invoice_id: q.invoice.id,
+      amount: q.amount,
+      currency: q.currency,
+      plan: q.plan,
+      status: "pending",
+    });
+  } catch (e) {
+    if (e instanceof HttpError && e.status === 409) throw new HttpError(409, "This payment has already been refunded.");
+    throw e;
+  }
+
+  let refund: { id: string; status?: string };
+  try {
+    refund = await stripe<{ id: string; status?: string }>(
+      "POST",
+      "/refunds",
+      {
+        payment_intent: q.invoice.payment_intent,
+        amount: q.amount,
+        reason: "requested_by_customer",
+        metadata: { user_id: userId, invoice_id: q.invoice.id, policy: "half-monthly" },
+      },
+      { idempotencyKey: `readily-refund-${q.invoice.id}` },
+    );
+  } catch (e) {
+    await db.remove("refunds", `id=eq.${row.id}`).catch(() => {});
+    if (e instanceof HttpError && e.status === 503) {
+      throw new HttpError(503, "Refunds can't be made automatically yet. Email us and we'll do it by hand.");
+    }
+    throw e;
+  }
+  await db.update("refunds", `id=eq.${row.id}`, { status: "succeeded", stripe_refund_id: refund.id });
+
+  // The plan and its credits stay until the end of the month, then it stops. The webhook
+  // updates the account from Stripe's notification.
+  let endsAt = q.endsAt;
+  try {
+    const sub = await stripe<Subscription>("POST", `/subscriptions/${profile.paddle_subscription_id}`, { cancel_at_period_end: true });
+    endsAt = describe(sub).periodEnd ?? endsAt;
+    await db.update("profiles", `id=eq.${userId}`, { cancel_at_period_end: true });
+  } catch (e) {
+    console.error("refund: couldn't stop the renewal", e instanceof Error ? e.message : e);
+  }
+  return { refunded: true, amount: q.amount, currency: q.currency, endsAt };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
   try {
@@ -64,6 +196,17 @@ Deno.serve(async (req) => {
     }
 
     if (body.action === "portal") return json(req, { url: await portalUrl(profile) });
+
+    if (body.action === "refund-quote") {
+      const q = await refundQuote(user.id, user.email, profile, active);
+      return json(
+        req,
+        q.ok
+          ? { eligible: true, amount: q.amount, currency: q.currency, paidAt: q.paidAt, endsAt: q.endsAt, left: q.left }
+          : { eligible: false, reason: q.reason },
+      );
+    }
+    if (body.action === "refund") return json(req, await giveRefund(user.id, user.email, profile, active));
 
     if (body.action === "checkout") {
       const plan = String(body.plan ?? "") as Plan;
@@ -110,7 +253,11 @@ Deno.serve(async (req) => {
           // Consumers' 14-day withdrawal right: they ask for the plan to start now, so a withdrawal
           // costs only the part already used (see /refunds/#withdrawal).
           submit: {
-            message: `By subscribing, you ask us to start your plan straight away. You can still withdraw within 14 days and then pay only for the part already used (${site()}/refunds/#withdrawal). Renews every ${interval} until you cancel in Manage billing. Terms: ${site()}/terms/`,
+            message: `By subscribing, you ask us to start your plan straight away. You can still withdraw within 14 days and then pay only for the part already used (${site()}/refunds/#withdrawal). ${
+              interval === "year"
+                ? "Yearly plans aren't refunded otherwise."
+                : `Refund policy: ask within ${REFUND_DAYS} days of a monthly payment and we refund half of it (at most ${MAX_REFUNDS} times per person).`
+            } Renews every ${interval} until you cancel in Manage billing. Terms and refunds: ${site()}/terms/ and ${site()}/refunds/`,
           },
         },
         success_url: `${site()}/billing/?welcome=${plan}`,

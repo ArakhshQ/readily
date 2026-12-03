@@ -28,7 +28,7 @@ import {
 } from "@/lib/account";
 import { downloadBlob, formatBytes } from "@/lib/files";
 import { PAID_PLANS, PLAN_BY_ID, toPaidPlanId, type PaidPlanId } from "@/lib/plans";
-import { openPortal, startCheckout } from "@/lib/billing";
+import { money, openPortal, refundQuote, requestRefund, startCheckout, type RefundQuote } from "@/lib/billing";
 import { usePaymentsEnabled } from "@/lib/use-payments";
 import { friendlyAuthError, getSupabase } from "@/lib/supabase";
 import { TOOL_BY_SLUG, type ToolSlug } from "@/lib/tools";
@@ -282,6 +282,81 @@ export function Dashboard() {
   );
 }
 
+/** "Request a refund" for monthly plans: shows what the policy gives before anything happens. */
+function RefundRequest({ profile, onChange }: { profile: Profile; onChange: (p: Profile) => void }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [quote, setQuote] = useState<RefundQuote | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString([], { month: "long", day: "numeric" }) : "the end of the month");
+
+  async function check() {
+    setOpen(true);
+    setBusy(true);
+    setErr(null);
+    try {
+      setQuote(await refundQuote());
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Something went wrong. Try again.");
+    }
+    setBusy(false);
+  }
+  async function confirm() {
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await requestRefund();
+      setDone(`Done: ${money(r.amount, r.currency)} is on its way back to your card (it usually arrives within 5 to 10 days). Your plan stays on until ${date(r.endsAt)} and then ends.`);
+      onChange({ ...profile, cancel_at_period_end: true, current_period_end: r.endsAt ?? profile.current_period_end });
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Something went wrong. Try again.");
+    }
+    setBusy(false);
+  }
+
+  if (done) return <Message kind="note">{done}</Message>;
+  if (!open) {
+    return (
+      <button type="button" className="link-btn refund-link" onClick={check}>
+        Request a refund
+      </button>
+    );
+  }
+  return (
+    <div className="refund-box" role="region" aria-label="Refund">
+      {busy && !quote && <p>Checking your last payment…</p>}
+      {quote && !quote.eligible && <p>{quote.reason}</p>}
+      {quote?.eligible && (
+        <>
+          <p>
+            You can get <strong>{money(quote.amount, quote.currency)}</strong> back, half of your payment on {date(quote.paidAt)}. Your plan and
+            credits stay until {date(quote.endsAt)}, then the plan ends instead of renewing.
+          </p>
+          <p className="hint">
+            {quote.left === 1 ? "This is your last refund: each person can have two." : "Each person can have two refunds."}{" "}
+            <Link href="/refunds/">Refund policy</Link>
+          </p>
+          <div className="refund-actions">
+            <button type="button" className="btn btn-secondary btn-small" disabled={busy} onClick={confirm}>
+              {busy ? "Refunding…" : `Refund ${money(quote.amount, quote.currency)}`}
+            </button>
+            <button type="button" className="btn btn-quiet btn-small" disabled={busy} onClick={() => setOpen(false)}>
+              Keep my plan
+            </button>
+          </div>
+        </>
+      )}
+      {quote && !quote.eligible && (
+        <button type="button" className="btn btn-quiet btn-small" onClick={() => setOpen(false)}>
+          Close
+        </button>
+      )}
+      {err && <Message kind="error">{err}</Message>}
+    </div>
+  );
+}
+
 function PlanCard({ profile, onChange }: { profile: Profile | null; onChange: (p: Profile) => void }) {
   const paymentsEnabled = usePaymentsEnabled();
   const [busy, setBusy] = useState(false);
@@ -341,6 +416,9 @@ function PlanCard({ profile, onChange }: { profile: Profile | null; onChange: (p
           </p>
         )}
         {err && <Message kind="error">{err}</Message>}
+        {!IS_APP && paid && paymentsEnabled && profile.billing_interval === "month" && profile.subscription_status === "active" && (
+          <RefundRequest profile={profile} onChange={onChange} />
+        )}
       </div>
       <div className="plan-actions" hidden={IS_APP}>
         {!IS_APP && paid && paymentsEnabled && (

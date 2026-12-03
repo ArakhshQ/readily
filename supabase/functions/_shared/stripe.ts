@@ -35,19 +35,29 @@ function encode(obj: Record<string, unknown>, prefix = "", out: string[] = []): 
 /** Stripe takes form fields like line_items[0][price]=… */
 export const formBody = (obj: Record<string, unknown>) => encode(obj).join("&");
 
-export async function stripe<T>(method: "GET" | "POST" | "DELETE", path: string, body?: Record<string, unknown>): Promise<T> {
+export async function stripe<T>(
+  method: "GET" | "POST" | "DELETE",
+  path: string,
+  body?: Record<string, unknown>,
+  opts: { idempotencyKey?: string } = {},
+): Promise<T> {
   const res = await fetch(`${API}${path}`, {
     method,
     headers: {
       Authorization: `Bearer ${env("STRIPE_SECRET_KEY")}`,
       "Stripe-Version": STRIPE_VERSION,
       ...(body ? { "Content-Type": "application/x-www-form-urlencoded" } : {}),
+      // Sent again with the same key, Stripe returns the first answer instead of acting twice.
+      ...(opts.idempotencyKey ? { "Idempotency-Key": opts.idempotencyKey } : {}),
     },
     body: body ? formBody(body) : undefined,
   });
   const data = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
   if (!res.ok) {
     console.error("stripe", method, path, res.status, data?.error?.message ?? "");
+    if (res.status === 403 || /required permissions/i.test(data?.error?.message ?? "")) {
+      throw new HttpError(503, "The payment service isn't set up for this yet.");
+    }
     throw new HttpError(res.status === 404 ? 404 : 502, `The payment service said: ${data?.error?.message ?? `error ${res.status}`}`);
   }
   return data as T;
