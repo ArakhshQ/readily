@@ -12,12 +12,6 @@ export const dynamicParams = false;
 
 const PLAN_PRICE: Record<number, string> = { 1: "4.99", 2: "11.99", 3: "29.99" };
 
-const SERVER_NOTE: Partial<Record<string, string>> = {
-  pdf: "Only the document's text is sent to Readily's AI, processed privately and never used for training.",
-  text: "Your text is processed privately by Readily's AI and never used for training.",
-  any: "To plan, only your request and file names go to the AI. Free steps run on your device; only AI steps upload a file.",
-};
-
 export function generateStaticParams() {
   return TOOLS.map((t) => ({ slug: t.slug }));
 }
@@ -90,12 +84,7 @@ export default async function ToolPage({ params }: Params) {
           </nav>
           <h1>{tool.title}</h1>
           <p className="promise">{tool.promise}</p>
-          {tool.engine === "server" ? (
-            <p className="local-badge server-badge">
-              <Lock size={16} />
-              {SERVER_NOTE[tool.input] ?? "Processed privately on Readily's AI servers and deleted within 24 hours. Never used for training."}
-            </p>
-          ) : (
+          {tool.engine !== "server" && (
             <p className="local-badge">
               <Lock size={16} />
               Works on your device. Your files are never uploaded.

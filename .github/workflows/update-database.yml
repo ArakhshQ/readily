@@ -1,0 +1,41 @@
+# Applies supabase/schema.sql to the live database, the same as pasting it into
+# Supabase > SQL Editor and pressing Run. The file is safe to run again and again.
+# Runs only when started by hand: Actions > "Update database" > Run workflow.
+# Uses the same two secrets as "Deploy AI server": SUPABASE_ACCESS_TOKEN and SUPABASE_PROJECT_REF.
+name: Update database
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: update-database
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the secrets are set
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$PROJECT_REF" ]; then
+            echo "::error::Add SUPABASE_ACCESS_TOKEN and SUPABASE_PROJECT_REF in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+      - name: Run schema.sql
+        run: |
+          jq -Rs '{query: .}' supabase/schema.sql > body.json
+          code=$(curl -sS -o out.json -w '%{http_code}' -X POST \
+            "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data-binary @body.json)
+          if [ "$code" != "200" ] && [ "$code" != "201" ]; then
+            echo "::error::The database didn't accept schema.sql (HTTP $code). Paste it into Supabase > SQL Editor to see the exact line."
+            jq -r '.message // .error // .' out.json 2>/dev/null | head -c 2000 || head -c 2000 out.json
+            exit 1
+          fi
+          echo "Database updated."

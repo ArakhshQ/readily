@@ -529,6 +529,11 @@ create table if not exists public.daily_stats (
 );
 alter table public.daily_stats enable row level security;
 revoke all on public.daily_stats from anon, authenticated;
+-- Also kept per day: visits, views and tool runs per hour (UTC), the kind of device
+-- (mobile, tablet, desktop, app) and whether the browser had visited before.
+alter table public.daily_stats drop constraint if exists daily_stats_kind_check;
+alter table public.daily_stats add constraint daily_stats_kind_check
+  check (kind in ('visit', 'view', 'tool', 'hour', 'device', 'visitor'));
 
 create or replace function public.track(p_kind text, p_key text)
 returns void
@@ -536,7 +541,13 @@ language plpgsql
 security definer set search_path = public
 as $$
 begin
-  if p_kind not in ('visit', 'view', 'tool') or p_key is null or p_key !~ '^[a-z0-9/_-]{1,80}$' then
+  if p_kind not in ('visit', 'view', 'tool', 'device', 'visitor') or p_key is null or p_key !~ '^[a-z0-9/_-]{1,80}$' then
+    return;
+  end if;
+  if p_kind = 'device' and p_key not in ('mobile', 'tablet', 'desktop', 'app') then
+    return;
+  end if;
+  if p_kind = 'visitor' and p_key not in ('new', 'returning') then
     return;
   end if;
   -- Keep the table small even if someone sends junk: at most 300 names per kind per day.
@@ -547,6 +558,12 @@ begin
   insert into public.daily_stats (day, kind, key, count)
   values (current_date, p_kind, p_key, 1)
   on conflict (day, kind, key) do update set count = public.daily_stats.count + 1;
+  -- The hour it happened (UTC), for the admin page's "through the day" chart.
+  if p_kind in ('visit', 'view', 'tool') then
+    insert into public.daily_stats (day, kind, key, count)
+    values (current_date, 'hour', p_kind || '-' || to_char(now() at time zone 'utc', 'HH24'), 1)
+    on conflict (day, kind, key) do update set count = public.daily_stats.count + 1;
+  end if;
 end;
 $$;
 revoke all on function public.track(text, text) from public;
@@ -683,6 +700,67 @@ begin
   limit 20;
 end;
 $$;
+
+-- Everything that happened on one day (UTC), for the admin page's "Daily activity".
+create or replace function public.admin_day(p_day date default current_date)
+returns json
+language plpgsql
+stable
+security definer set search_path = public
+as $$
+declare
+  d date := least(coalesce(p_day, current_date), current_date);
+  r json;
+begin
+  perform public.require_admin();
+  select json_build_object(
+    'day', d,
+    'totals', (
+      select json_object_agg(t.day, t.v) from (
+        select x.day, json_build_object(
+          'visits', coalesce((select sum(s.count) from public.daily_stats s where s.day = x.day and s.kind = 'visit'), 0),
+          'views', coalesce((select sum(s.count) from public.daily_stats s where s.day = x.day and s.kind = 'view'), 0),
+          'tool_runs', coalesce((select sum(s.count) from public.daily_stats s where s.day = x.day and s.kind = 'tool'), 0),
+          'signups', (select count(*) from public.profiles p where p.created_at >= x.day and p.created_at < x.day + 1),
+          'active_users', (select count(distinct u) from (
+              select h.user_id u from public.history h where h.created_at >= x.day and h.created_at < x.day + 1
+              union select j.user_id from public.ai_jobs j where j.created_at >= x.day and j.created_at < x.day + 1
+            ) a),
+          'ai_jobs', (select count(*) from public.ai_jobs j where j.created_at >= x.day and j.created_at < x.day + 1 and j.status = 'succeeded'),
+          'ai_failed', (select count(*) from public.ai_jobs j where j.created_at >= x.day and j.created_at < x.day + 1 and j.status = 'failed'),
+          'credits', (select coalesce(sum(j.credits), 0) from public.ai_jobs j where j.created_at >= x.day and j.created_at < x.day + 1 and j.status = 'succeeded'),
+          'new_subscriptions', (select count(*) from public.billing_events b where b.created_at >= x.day and b.created_at < x.day + 1 and b.type = 'customer.subscription.created'),
+          'cancellations', (select count(*) from public.billing_events b where b.created_at >= x.day and b.created_at < x.day + 1 and b.type = 'customer.subscription.deleted'),
+          'feedback', (select count(*) from public.feedback f where f.created_at >= x.day and f.created_at < x.day + 1)
+        ) v
+        from (select d as day union all select d - 1 union all select d - 7) x
+      ) t),
+    'pages', (select coalesce(json_agg(json_build_object('key', s.key, 'count', s.count) order by s.count desc, s.key), '[]'::json)
+      from public.daily_stats s where s.day = d and s.kind = 'view'),
+    'tools', (select coalesce(json_agg(json_build_object('key', s.key, 'count', s.count) order by s.count desc, s.key), '[]'::json)
+      from public.daily_stats s where s.day = d and s.kind = 'tool'),
+    'sources', (select coalesce(json_agg(json_build_object('key', s.key, 'count', s.count) order by s.count desc, s.key), '[]'::json)
+      from public.daily_stats s where s.day = d and s.kind = 'visit'),
+    'devices', (select coalesce(json_object_agg(s.key, s.count), '{}'::json)
+      from public.daily_stats s where s.day = d and s.kind = 'device'),
+    'visitors', (select coalesce(json_object_agg(s.key, s.count), '{}'::json)
+      from public.daily_stats s where s.day = d and s.kind = 'visitor'),
+    'hours', (select coalesce(json_object_agg(s.key, s.count), '{}'::json)
+      from public.daily_stats s where s.day = d and s.kind = 'hour'),
+    'hours_prev', (select coalesce(json_object_agg(s.key, s.count), '{}'::json)
+      from public.daily_stats s where s.day = d - 1 and s.kind = 'hour'),
+    'ai_tools', (select coalesce(json_agg(json_build_object('key', a.tool, 'count', a.n, 'failed', a.failed) order by a.n desc), '[]'::json)
+      from (select j.tool, count(*) n, count(*) filter (where j.status = 'failed') failed
+            from public.ai_jobs j where j.created_at >= d and j.created_at < d + 1 group by j.tool) a),
+    'new_users', (select coalesce(json_agg(json_build_object('email', u.email, 'name', p.full_name, 'plan', p.plan, 'plan_interest', p.plan_interest, 'at', p.created_at) order by p.created_at desc), '[]'::json)
+      from (select * from public.profiles p where p.created_at >= d and p.created_at < d + 1 order by p.created_at desc limit 100) p
+      join auth.users u on u.id = p.id)
+  ) into r;
+  return r;
+end;
+$$;
+revoke all on function public.admin_day(date) from public, anon;
+grant execute on function public.admin_day(date) to authenticated;
 
 -- Signed-up users with their plan, waitlist choice and recent use.
 create or replace function public.admin_users(p_search text default '', p_filter text default 'all', p_limit integer default 50, p_offset integer default 0)

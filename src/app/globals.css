@@ -3011,9 +3011,6 @@ select.input {
   flex: 1;
   min-width: 0;
 }
-.server-badge {
-  color: var(--cobalt);
-}
 .stat-note {
   display: block;
   margin-top: 4px;
@@ -4492,4 +4489,141 @@ select.input {
 .in-app .ws-stage.compact {
   height: min(28vh, 260px);
   min-height: 160px;
+}
+
+/* Admin: daily activity */
+.admin-day {
+  gap: 18px;
+}
+.admin-day h3 {
+  font-size: 16px;
+}
+.admin-day-nav {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.admin-day-nav .input {
+  width: auto;
+  min-height: 36px;
+  padding: 4px 10px;
+  font-size: 15px;
+}
+.admin-day-nav .btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.admin-day-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 860px) {
+  .admin-day-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.admin-day-stat {
+  background: var(--paper);
+  border-color: transparent;
+  padding: 12px 14px;
+  gap: 4px;
+}
+.admin-day-stat strong {
+  font-size: 26px;
+}
+.admin-day-stat small {
+  font-size: 13px;
+  line-height: 1.4;
+}
+.admin-day-stat small b {
+  font-weight: 700;
+  margin-right: 6px;
+}
+.admin-day-stat small b.up {
+  color: var(--teal);
+}
+.admin-day-stat small b.down {
+  color: var(--danger);
+}
+.admin-day-stat small em {
+  display: block;
+  font-style: normal;
+  color: var(--ink-2);
+}
+.admin-day-hours {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.admin-chart .hour-bar {
+  fill: var(--cobalt);
+}
+.admin-chart .hour-bar.on {
+  fill: var(--cobalt-hover);
+}
+.admin-day > .admin-grid {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  gap: 24px 32px;
+}
+.admin-day-part {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-width: 0;
+}
+.admin-bars .label a {
+  color: var(--ink);
+  text-decoration: none;
+}
+.admin-bars .label a:hover {
+  color: var(--cobalt);
+  text-decoration: underline;
+}
+.admin-bars .label small {
+  margin-left: 6px;
+  color: var(--danger);
+  font-size: 12px;
+}
+.admin-signups {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.admin-signups li {
+  display: flex;
+  justify-content: space-between;
+  gap: 2px 12px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
+}
+.admin-signups li > span:first-child {
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow: hidden;
+}
+.admin-signups strong {
+  display: block;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin-signups span span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.admin-signup-meta {
+  color: var(--muted);
+  white-space: nowrap;
+  font-size: 13px;
 }

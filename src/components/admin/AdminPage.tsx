@@ -49,7 +49,7 @@ interface UserRow {
   ai_jobs_30d: number;
   total: number;
 }
-type Ranked = { label: string; value: number }[];
+type Ranked = { label: string; value: number; href?: string; note?: string }[];
 
 const METRICS: { key: keyof Omit<Day, "day">; label: string; what: string }[] = [
   { key: "visits", label: "Visitors", what: "Browsers that opened the site (counted once a day)" },
@@ -60,6 +60,7 @@ const METRICS: { key: keyof Omit<Day, "day">; label: string; what: string }[] = 
   { key: "ai_jobs", label: "AI jobs", what: "Successful AI tool runs" },
 ];
 const RANGES = [7, 30, 90] as const;
+const REFRESH_MS = 3 * 60 * 60 * 1000;
 const PAGE_SIZE = 25;
 
 const n = (v: number | null | undefined) => (v ?? 0).toLocaleString("en-US");
@@ -148,6 +149,8 @@ function Admin() {
   const [metric, setMetric] = useState<(typeof METRICS)[number]["key"]>("visits");
   const [error, setError] = useState<string | null>(null);
   const [updated, setUpdated] = useState<Date | null>(null);
+  // Bumped by Refresh and every 3 hours, so Daily activity reloads too.
+  const [tick, setTick] = useState(0);
 
   const load = useCallback(async () => {
     setError(null);
@@ -177,6 +180,29 @@ function Admin() {
     load();
   }, [load]);
 
+  const refresh = useCallback(() => {
+    load();
+    setTick((t) => t + 1);
+  }, [load]);
+
+  // While the page stays open: refresh every 3 hours, and when coming back to a tab
+  // (phones pause timers) whose numbers are older than that.
+  const lastRefresh = useRef(Date.now());
+  useEffect(() => {
+    lastRefresh.current = Date.now();
+  }, [tick, updated]);
+  useEffect(() => {
+    const id = setInterval(refresh, REFRESH_MS);
+    const onShow = () => {
+      if (document.visibilityState === "visible" && Date.now() - lastRefresh.current > REFRESH_MS) refresh();
+    };
+    document.addEventListener("visibilitychange", onShow);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onShow);
+    };
+  }, [refresh]);
+
   const m = METRICS.find((x) => x.key === metric)!;
   const series = useMemo(() => (daily ?? []).map((r) => ({ day: r.day, value: r[metric] })), [daily, metric]);
   const rangeTotal = series.reduce((a, b) => a + b.value, 0);
@@ -200,31 +226,32 @@ function Admin() {
               </label>
             ))}
           </div>
-          <button className="btn btn-secondary btn-small" onClick={load}>
+          <button className="btn btn-secondary btn-small" onClick={refresh}>
             Refresh
           </button>
         </div>
       </div>
-      {updated && <p className="admin-updated">Updated {updated.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. Days are counted in UTC.</p>}
+      {updated && (
+        <p className="admin-updated">
+          Updated {updated.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. Refreshes by itself every 3 hours while this page is open. Days
+          are counted in UTC.
+        </p>
+      )}
       {error && (
         <p className="msg-error" role="alert">
           {error}
         </p>
       )}
 
-      <section className="admin-stats" aria-label="Today">
-        <Stat label="Signed-up users" value={n(o?.users)} note={`+${n(o?.new_today)} today, +${n(o?.new_7d)} this week`} />
-        <Stat label="Visitors today" value={n(o?.visits_today)} note={`${n(o?.visits_7d)} in the last 7 days`} />
-        <Stat label="Tool runs today" value={n(o?.tool_runs_today)} note={`${n(o?.tool_runs_7d)} in the last 7 days`} />
-        <Stat
-          label="Active users today"
-          value={n(o?.active_today)}
-          note={`${n(o?.ai_jobs_today)} AI jobs${o?.ai_failed_today ? `, ${n(o.ai_failed_today)} failed` : ""}, ${n(o?.credits_today)} credits used`}
-        />
+      <DailyActivity tick={tick} />
+
+      <section className="admin-stats" aria-label="Overall">
+        <Stat label="Signed-up users" value={n(o?.users)} note={`+${n(o?.new_7d)} in the last 7 days`} />
+        <Stat label="Visitors, last 7 days" value={n(o?.visits_7d)} note={`${n(o?.tool_runs_7d)} tool runs in the last 7 days`} />
         <Stat
           label="Paid users"
           value={n(paidCount)}
-          note={paidCount ? `About $${monthlyRevenue(o?.paid ?? null).toFixed(0)} a month` : "Payments aren't switched on yet"}
+          note={paidCount ? `About $${monthlyRevenue(o?.paid ?? null).toFixed(0)} a month` : "No paid plans yet"}
         />
         <Stat
           label="Waitlist"
@@ -329,6 +356,409 @@ function Stat({ label, value, note }: { label: string; value: string; note: stri
       <span>{label}</span>
       <strong>{value}</strong>
       <small>{note}</small>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- daily activity */
+
+interface DayTotals {
+  visits: number;
+  views: number;
+  tool_runs: number;
+  signups: number;
+  active_users: number;
+  ai_jobs: number;
+  ai_failed: number;
+  credits: number;
+  new_subscriptions: number;
+  cancellations: number;
+  feedback: number;
+}
+type Counted = { key: string; count: number };
+interface DayData {
+  day: string;
+  totals: Record<string, DayTotals> | null;
+  pages: Counted[];
+  tools: Counted[];
+  sources: Counted[];
+  devices: Record<string, number>;
+  visitors: Record<string, number>;
+  hours: Record<string, number>;
+  hours_prev: Record<string, number>;
+  ai_tools: (Counted & { failed: number })[];
+  new_users: { email: string; name: string | null; plan: string; plan_interest: string | null; at: string }[];
+}
+type HourKind = "visit" | "view" | "tool";
+
+const HOUR_TABS: { key: HourKind; label: string }[] = [
+  { key: "visit", label: "Visitors" },
+  { key: "view", label: "Page views" },
+  { key: "tool", label: "Tool runs" },
+];
+const DEVICE_NAMES: Record<string, string> = { mobile: "Phone", desktop: "Computer", tablet: "Tablet", app: "Readily app" };
+
+const utcToday = () => new Date().toISOString().slice(0, 10);
+const shiftDay = (d: string, by: number) => new Date(Date.parse(`${d}T00:00:00Z`) + by * 86400000).toISOString().slice(0, 10);
+const weekday = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short" });
+/** The start of a UTC hour on a day, in the viewer's own time ("4:30 AM" in Kabul). */
+const hourLabel = (d: string, h: number) =>
+  new Date(`${d}T${String(h).padStart(2, "0")}:00:00Z`).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const sumHours = (hours: Record<string, number>, kind: HourKind, upTo = 23) => {
+  let t = 0;
+  for (let h = 0; h <= upTo; h++) t += hours[`${kind}-${String(h).padStart(2, "0")}`] ?? 0;
+  return t;
+};
+const pageName = (key: string) => (key === "/" ? "Home" : key);
+const pageHref = (key: string) => (key === "/" ? "/" : `${key}/`);
+
+function DailyActivity({ tick }: { tick: number }) {
+  // null = "today", which moves on by itself at midnight UTC.
+  const [picked, setPicked] = useState<string | null>(null);
+  const [data, setData] = useState<DayData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [hourKind, setHourKind] = useState<HourKind>("visit");
+  const today = utcToday();
+  const day = picked && picked < today ? picked : today;
+  const isToday = day === today;
+
+  useEffect(() => {
+    let live = true;
+    setLoading(true);
+    setError(null);
+    getSupabase()
+      .then((sb) => sb.rpc("admin_day", { p_day: day }))
+      .then(({ data, error }) => {
+        if (!live) return;
+        if (error) throw error;
+        setData(data as DayData);
+      })
+      .catch((e) => {
+        if (!live) return;
+        const msg = (e as { message?: string })?.message ?? "";
+        setError(
+          /admin_day|schema cache/i.test(msg)
+            ? "The database hasn't been updated for this yet. On GitHub, open Actions > Update database > Run workflow, then refresh."
+            : msg || "Couldn't load this day.",
+        );
+      })
+      .finally(() => live && setLoading(false));
+    return () => {
+      live = false;
+    };
+  }, [day, tick]);
+
+  const shown = data && data.day === day ? data : null;
+  const cur = shown?.totals?.[day];
+  const prev = shown?.totals?.[shiftDay(day, -1)];
+  const week = shown?.totals?.[shiftDay(day, -7)];
+  const prevName = isToday ? "Yesterday" : weekday(shiftDay(day, -1));
+  const weekName = `Last ${weekday(day)}`;
+  const nowHour = new Date().getUTCHours();
+
+  /** "By this time yesterday", for today's visitors, page views and tool runs. */
+  const soFar = (kind: HourKind, prevAll: number | undefined) => {
+    if (!isToday || !shown) return null;
+    const t = sumHours(shown.hours_prev ?? {}, kind, nowHour);
+    // Hourly counts started on Dec 3, 2026; before that there's nothing to compare with.
+    return t || !prevAll ? t : null;
+  };
+
+  const tiles: { label: string; value: number | undefined; prev?: number; week?: number; sameTime?: number | null; extra?: string }[] = [
+    { label: "Visitors", value: cur?.visits, prev: prev?.visits, week: week?.visits, sameTime: soFar("visit", prev?.visits) },
+    { label: "Page views", value: cur?.views, prev: prev?.views, week: week?.views, sameTime: soFar("view", prev?.views) },
+    { label: "Tool runs", value: cur?.tool_runs, prev: prev?.tool_runs, week: week?.tool_runs, sameTime: soFar("tool", prev?.tool_runs) },
+    { label: "Sign-ups", value: cur?.signups, prev: prev?.signups, week: week?.signups },
+    { label: "Active users", value: cur?.active_users, prev: prev?.active_users, week: week?.active_users },
+    {
+      label: "AI jobs",
+      value: cur?.ai_jobs,
+      prev: prev?.ai_jobs,
+      week: week?.ai_jobs,
+      extra: cur ? `${n(cur.credits)} credits used${cur.ai_failed ? `, ${n(cur.ai_failed)} failed` : ""}` : undefined,
+    },
+    {
+      label: "New subscriptions",
+      value: cur?.new_subscriptions,
+      prev: prev?.new_subscriptions,
+      week: week?.new_subscriptions,
+      extra: cur?.cancellations ? `${n(cur.cancellations)} cancelled` : undefined,
+    },
+    { label: "Feedback", value: cur?.feedback, prev: prev?.feedback, week: week?.feedback },
+  ];
+
+  const visitors = shown ? (shown.visitors.new ?? 0) + (shown.visitors.returning ?? 0) : 0;
+
+  return (
+    <section className="admin-card admin-day" aria-labelledby="day-h" aria-busy={loading}>
+      <div className="admin-card-head">
+        <div>
+          <h2 id="day-h">Daily activity{isToday ? ": today so far" : ""}</h2>
+          <p className="admin-sub">
+            {new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric", year: "numeric" })}
+            {new Date(`${day}T00:00:00Z`).getTimezoneOffset() ? ` · the day starts at ${hourLabel(day, 0)} your time` : ""}
+          </p>
+        </div>
+        <div className="admin-day-nav">
+          <button className="btn btn-secondary btn-small" onClick={() => setPicked(shiftDay(day, -1))} aria-label="Day before">
+            ‹
+          </button>
+          <input
+            type="date"
+            className="input"
+            value={day}
+            max={today}
+            aria-label="Pick a day"
+            onChange={(e) => e.target.value && setPicked(e.target.value >= today ? null : e.target.value)}
+          />
+          <button
+            className="btn btn-secondary btn-small"
+            onClick={() => setPicked(shiftDay(day, 1) >= today ? null : shiftDay(day, 1))}
+            disabled={isToday}
+            aria-label="Next day"
+          >
+            ›
+          </button>
+          {!isToday && (
+            <button className="btn btn-secondary btn-small" onClick={() => setPicked(null)}>
+              Today
+            </button>
+          )}
+        </div>
+      </div>
+
+      {error && (
+        <p className="msg-error" role="alert">
+          {error}
+        </p>
+      )}
+
+      <div className="admin-day-stats">
+        {tiles.map((t) => (
+          <DayStat key={t.label} {...t} prevName={prevName} weekName={weekName} loading={!shown} />
+        ))}
+      </div>
+
+      <div className="admin-day-hours">
+        <div className="admin-card-head">
+          <div>
+            <h3>Through the day</h3>
+            <p className="admin-sub">Each bar is one hour, in your own time</p>
+          </div>
+          <div className="admin-tabs" role="tablist" aria-label="Hourly chart">
+            {HOUR_TABS.map((x) => (
+              <button key={x.key} role="tab" aria-selected={hourKind === x.key} className={hourKind === x.key ? "on" : ""} onClick={() => setHourKind(x.key)}>
+                {x.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {shown ? (
+          sumHours(shown.hours, hourKind) ? (
+            <HourChart day={day} hours={shown.hours} kind={hourKind} label={HOUR_TABS.find((x) => x.key === hourKind)!.label} upTo={isToday ? nowHour : 23} />
+          ) : (
+            <p className="admin-empty">Nothing counted hour by hour for this day. (Hourly counts started on December 3, 2026.)</p>
+          )
+        ) : (
+          <div className="admin-chart-empty">Loading…</div>
+        )}
+      </div>
+
+      <div className="admin-grid">
+        <div className="admin-day-part">
+          <h3>Pages visited</h3>
+          <p className="admin-sub">Every page opened, with how many times</p>
+          <Bars rows={shown ? shown.pages.map((r) => ({ label: pageName(r.key), value: r.count, href: pageHref(r.key) })) : null} empty="No page views." />
+        </div>
+        <div className="admin-day-part">
+          <h3>Tools run</h3>
+          <p className="admin-sub">Finished results, signed in or not</p>
+          <Bars rows={shown ? shown.tools.map((r) => ({ label: toolName(r.key), value: r.count })) : null} empty="No tool runs." />
+        </div>
+        <div className="admin-day-part">
+          <h3>Where visitors came from</h3>
+          <p className="admin-sub">The site or ad that brought them</p>
+          <Bars rows={shown ? shown.sources.map((r) => ({ label: sourceName(r.key), value: r.count })) : null} empty="No visitors." />
+        </div>
+        <div className="admin-day-part">
+          <h3>AI tools</h3>
+          <p className="admin-sub">Jobs sent to Readily&apos;s AI by signed-in users</p>
+          <Bars
+            rows={shown ? shown.ai_tools.map((r) => ({ label: toolName(r.key), value: r.count, note: r.failed ? `${r.failed} failed` : undefined })) : null}
+            empty="No AI jobs."
+          />
+        </div>
+        <div className="admin-day-part">
+          <h3>Devices</h3>
+          <p className="admin-sub">What visitors used{visitors ? `: ${n(shown?.visitors.new)} new, ${n(shown?.visitors.returning)} came back` : ""}</p>
+          <Bars
+            rows={shown ? ["mobile", "desktop", "tablet", "app"].map((k) => ({ label: DEVICE_NAMES[k], value: shown.devices[k] ?? 0 })) : null}
+            empty="Not counted for this day. (Devices are counted from December 3, 2026.)"
+          />
+        </div>
+        <div className="admin-day-part">
+          <h3>New sign-ups</h3>
+          <p className="admin-sub">Accounts created this day</p>
+          {!shown ? (
+            <p className="admin-empty">Loading…</p>
+          ) : shown.new_users.length ? (
+            <ul className="admin-signups">
+              {shown.new_users.map((u) => (
+                <li key={`${u.email}-${u.at}`}>
+                  <span>
+                    <strong>{u.email}</strong>
+                    {u.name && <span>{u.name}</span>}
+                  </span>
+                  <span className="admin-signup-meta">
+                    {new Date(u.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+                    {u.plan !== "free" ? ` · ${planName(u.plan)}` : u.plan_interest ? ` · wants ${planName(u.plan_interest)}` : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="admin-empty">No new accounts.</p>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function DayStat({
+  label,
+  value,
+  prev,
+  week,
+  sameTime,
+  extra,
+  prevName,
+  weekName,
+  loading,
+}: {
+  label: string;
+  value: number | undefined;
+  prev?: number;
+  week?: number;
+  sameTime?: number | null;
+  extra?: string;
+  prevName: string;
+  weekName: string;
+  loading: boolean;
+}) {
+  const v = Number(value ?? 0);
+  // Today is compared with yesterday up to the same hour when that's known, so a
+  // half-finished day doesn't always look like a drop.
+  const base = sameTime != null ? sameTime : Number(prev ?? 0);
+  const diff = v - base;
+  return (
+    <div className="stat admin-day-stat">
+      <span>{label}</span>
+      <strong>{loading ? "…" : n(v)}</strong>
+      {!loading && (
+        <small>
+          {diff !== 0 && (
+            <b className={diff > 0 ? "up" : "down"}>
+              {diff > 0 ? "▲" : "▼"} {n(Math.abs(diff))}
+            </b>
+          )}
+          {sameTime != null ? `Yesterday ${n(sameTime)} by now, ${n(prev)} all day` : `${prevName} ${n(prev)}`}
+          {` · ${weekName} ${n(week)}`}
+          {extra && <em>{extra}</em>}
+        </small>
+      )}
+    </div>
+  );
+}
+
+function HourChart({ day, hours, kind, label, upTo }: { day: string; hours: Record<string, number>; kind: HourKind; label: string; upTo: number }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(720);
+  const [hover, setHover] = useState<number | null>(null);
+
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setWidth(Math.max(280, Math.round(e.contentRect.width))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const values = Array.from({ length: 24 }, (_, h) => hours[`${kind}-${String(h).padStart(2, "0")}`] ?? 0);
+  const H = 200;
+  const pad = { l: 40, r: 8, t: 12, b: 28 };
+  const w = width - pad.l - pad.r;
+  const h = H - pad.t - pad.b;
+  const max = niceMax(Math.max(0, ...values));
+  const slot = w / 24;
+  const barW = Math.max(3, slot - 2);
+  const y = (v: number) => pad.t + h - (v / max) * h;
+  const ticks = [0, 1, 2, 3, 4].map((k) => (max / 4) * k);
+  const every = width < 520 ? 8 : 3;
+  const hv = hover != null ? hover : null;
+
+  const bar = (i: number, v: number) => {
+    const x = pad.l + i * slot + 1;
+    const top = y(v);
+    const ht = pad.t + h - top;
+    if (v <= 0 || ht < 0.5) return null;
+    const r = Math.min(4, ht, barW / 2);
+    return `M${x},${pad.t + h}V${top + r}Q${x},${top} ${x + r},${top}H${x + barW - r}Q${x + barW},${top} ${x + barW},${top + r}V${pad.t + h}Z`;
+  };
+
+  return (
+    <div
+      className="admin-chart"
+      ref={box}
+      tabIndex={0}
+      aria-label={`${label} per hour. Use the arrow keys to read each hour.`}
+      onPointerMove={(e) => {
+        const rect = box.current?.getBoundingClientRect();
+        if (!rect) return;
+        const i = Math.floor((e.clientX - rect.left - pad.l) / slot);
+        setHover(i >= 0 && i < 24 ? i : null);
+      }}
+      onPointerLeave={() => setHover(null)}
+      onBlur={() => setHover(null)}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+          e.preventDefault();
+          setHover((i) => Math.max(0, Math.min(23, (i ?? upTo) + (e.key === "ArrowRight" ? 1 : -1))));
+        }
+      }}
+    >
+      <svg width={width} height={H} aria-hidden="true">
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={pad.l} x2={width - pad.r} y1={y(t)} y2={y(t)} className={t === 0 ? "axis" : "grid"} />
+            <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" className="tick">
+              {Number.isInteger(t) ? t.toLocaleString("en-US") : t.toFixed(1)}
+            </text>
+          </g>
+        ))}
+        {values.map((v, i) => {
+          const d = bar(i, v);
+          return d ? <path key={i} d={d} className={`hour-bar${hv === i ? " on" : ""}${i > upTo ? " later" : ""}`} /> : null;
+        })}
+        {values.map((_, i) =>
+          i % every === 0 ? (
+            <text key={`l${i}`} x={pad.l + i * slot + slot / 2} y={H - 8} textAnchor={i === 0 ? "start" : "middle"} className="tick">
+              {hourLabel(day, i)}
+            </text>
+          ) : null,
+        )}
+      </svg>
+      {hv != null && (
+        <div className="admin-tip" style={{ left: Math.min(Math.max(pad.l + hv * slot + slot / 2, 80), width - 80), top: Math.max(0, y(values[hv]) - 58) }} role="status">
+          <span>
+            {hourLabel(day, hv)} to {hourLabel(day, (hv + 1) % 24)}
+          </span>
+          <strong>
+            {n(values[hv])} {label.toLowerCase()}
+          </strong>
+        </div>
+      )}
     </div>
   );
 }
@@ -443,8 +873,17 @@ function Bars({ rows, empty, keepZero }: { rows: Ranked | null; empty: string; k
     <>
       <ol className="admin-bars">
         {shown.map((r) => (
-          <li key={r.label} title={`${r.label}: ${n(r.value)}`}>
-            <span className="label">{r.label}</span>
+          <li key={r.label} title={`${r.label}: ${n(r.value)}${r.note ? ` (${r.note})` : ""}`}>
+            <span className="label">
+              {r.href ? (
+                <a href={r.href} target="_blank" rel="noopener">
+                  {r.label}
+                </a>
+              ) : (
+                r.label
+              )}
+              {r.note && <small>{r.note}</small>}
+            </span>
             <span className="track">
               <span className="fill" style={{ width: `${(r.value / max) * 100}%` }} />
             </span>

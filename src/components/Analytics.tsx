@@ -30,7 +30,18 @@ function shouldCount(): boolean {
   return true;
 }
 
-function send(kind: "visit" | "view" | "tool", key: string) {
+/** Just the kind of device: "mobile", "tablet", "desktop", or "app" (the Readily phone app). */
+function device(): string {
+  const w = window as Window & { Capacitor?: { isNativePlatform?: () => boolean } };
+  if (w.Capacitor?.isNativePlatform?.()) return "app";
+  const ua = navigator.userAgent;
+  // iPads report themselves as a Mac, so a Mac with a touch screen is an iPad.
+  if (/iPad|Tablet|Android(?!.*Mobile)/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return "tablet";
+  if (/Mobi|iPhone|iPod|Android/i.test(ua)) return "mobile";
+  return "desktop";
+}
+
+function send(kind: "visit" | "view" | "tool" | "device" | "visitor", key: string) {
   const k = key.toLowerCase().slice(0, 80);
   if (KEY_RE.test(k)) publicRpc("track", { p_kind: kind, p_key: k });
 }
@@ -64,9 +75,12 @@ export function Analytics() {
   useEffect(() => {
     if (!shouldCount()) return;
     const today = new Date().toISOString().slice(0, 10);
-    if (store(true, "readily-visit") === today) return;
+    const last = store(true, "readily-visit");
+    if (last === today) return;
     store(false, "readily-visit", today);
     send("visit", source());
+    send("device", device());
+    send("visitor", last ? "returning" : "new");
   }, []);
 
   // Every page view, including moves between pages inside the site.
