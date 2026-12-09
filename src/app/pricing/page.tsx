@@ -7,6 +7,7 @@ import { IS_APP } from "@/lib/app";
 import { SITE } from "@/lib/site";
 import { paymentsEnabled } from "@/lib/billing";
 import { PAID_TOOLS, PLANS, PLAN_BY_ID, allowance, type Level } from "@/lib/plans";
+import { limitLabel } from "@/lib/limits";
 
 export const metadata: Metadata = {
   title: "Pricing – Free, Basic, Pro and Premium Plans",
@@ -54,6 +55,10 @@ const FAQ = [
   {
     q: "Can I get a refund?",
     a: "For monthly plans, ask within 7 days of a payment and we refund half of it; your plan and credits stay until the end of that month. Each person can do this twice. Yearly plans aren't refunded, but you can cancel any time and keep the plan until the year ends. See the refund policy for details, including your right of withdrawal.",
+  },
+  {
+    q: "How big can my files be?",
+    a: "Without an account or on Free: videos and audio up to 2 GB, PDFs and photos up to 250 MB. Basic: videos up to 5 GB, PDFs up to 500 MB, photos up to 400 MB. Pro: videos up to 10 GB, PDFs up to 750 MB, photos up to 500 MB. Premium: videos up to 20 GB, PDFs up to 1 GB, photos up to 750 MB. On a phone, PDFs and photos are limited to 300 MB because phones have less memory. AI tools that run on our servers make videos and audio smaller on your device before sending them, and have their own upload limit.",
   },
   {
     q: "Do AI tools upload my files?",
@@ -190,6 +195,21 @@ export default function Pricing() {
                   Your account
                 </th>
               </tr>
+              {(
+                [
+                  ["media", "Biggest video or audio file"],
+                  ["document", "Biggest PDF or other file"],
+                  ["image", "Biggest photo"],
+                ] as const
+              ).map(([k, label]) => (
+                <tr key={k}>
+                  <th scope="row">{label}</th>
+                  <td>{limitLabel(PLAN_BY_ID.free.fileLimits[k])}</td>
+                  {paid.map((p) => (
+                    <td key={p.id}>{limitLabel(p.fileLimits[k])}</td>
+                  ))}
+                </tr>
+              ))}
               <tr>
                 <th scope="row">History</th>
                 <td>30 days</td>

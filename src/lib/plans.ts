@@ -31,17 +31,29 @@ export interface Plan {
   waitlist: boolean;
   /** Tool level this plan unlocks (0 = everyday tools only). */
   level: 0 | Level;
+  /** Biggest file each tool can open, by kind (see lib/limits.ts). Not signed in = Free. */
+  fileLimits: FileLimits;
   highlight?: boolean;
 }
 
 const MB = 1024 * 1024;
 const GB = 1024 * MB;
 
+/** Videos and audio are read from disk as they're processed, so they can be very large.
+ * Images and documents are opened in memory, so their limits are lower. The biggest
+ * limits were tested in Chrome on an ordinary laptop. */
+export interface FileLimits {
+  media: number;
+  image: number;
+  document: number;
+}
+
 export const TRIAL_CREDITS = 20;
 
 export const PLANS: Plan[] = [
   {
     id: "free",
+    fileLimits: { media: 2 * GB, image: 250 * MB, document: 250 * MB },
     name: "Free",
     price: "$0",
     yearly: null,
@@ -56,6 +68,7 @@ export const PLANS: Plan[] = [
     highlights: [
       "All 24 everyday PDF, image, video and audio tools",
       "Unlimited, no watermarks, files stay on your device",
+      "Videos up to 2 GB, photos and PDFs up to 250 MB",
       "Free account: 30 days of history and 20 MB of saved files",
       "Free account: try every Basic and Pro tool once, plus 20 AI credits",
       "Free account: Do it for me, 10 requests a month",
@@ -63,6 +76,7 @@ export const PLANS: Plan[] = [
   },
   {
     id: "basic",
+    fileLimits: { media: 5 * GB, image: 400 * MB, document: 500 * MB },
     name: "Basic",
     price: "$4.99",
     yearly: "$49",
@@ -82,11 +96,13 @@ export const PLANS: Plan[] = [
       "AI summaries and questions for PDFs, transcription",
       "200 AI credits a month",
       "Do it for me: 100 requests a month",
+      "Videos up to 5 GB, PDFs up to 500 MB, photos up to 400 MB",
       "2 GB of saved files, full history",
     ],
   },
   {
     id: "pro",
+    fileLimits: { media: 10 * GB, image: 500 * MB, document: 750 * MB },
     name: "Pro",
     price: "$11.99",
     yearly: "$119",
@@ -106,11 +122,13 @@ export const PLANS: Plan[] = [
       "Restore and colorize old photos, HD photo upscaling",
       "Do it for me: 300 requests a month, including AI steps",
       "700 AI credits a month",
+      "Videos up to 10 GB, PDFs up to 750 MB, photos up to 500 MB",
       "10 GB of saved files",
     ],
   },
   {
     id: "premium",
+    fileLimits: { media: 20 * GB, image: 750 * MB, document: 1 * GB },
     name: "Premium",
     price: "$29.99",
     yearly: "$299",
@@ -131,6 +149,7 @@ export const PLANS: Plan[] = [
       "Best-quality translation",
       "2,000 AI credits a month",
       "Do it for me: 1,000 requests a month",
+      "The biggest files: videos up to 20 GB, PDFs up to 1 GB, photos up to 750 MB",
       "25 GB of saved files",
     ],
   },

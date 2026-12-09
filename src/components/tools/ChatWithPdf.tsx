@@ -5,6 +5,7 @@ import { useAccess } from "../Access";
 import { Dropzone } from "../Dropzone";
 import { Download, Refresh } from "../Icons";
 import { ToolErrorMessage } from "../ToolErrorMessage";
+import { PlansLink } from "../PlansLink";
 import { Message } from "../Message";
 import { useFiles } from "../useFiles";
 import { baseName, downloadBlob } from "@/lib/files";
@@ -74,7 +75,17 @@ export default function ChatWithPdf() {
     return (
       <div className="workspace">
         <Dropzone accept={tool.accept} multiple={false} onFiles={f.add} title="Choose a file" sub={`${tool.acceptLabel}, or drop it here`} />
-        {f.rejected && <Message kind="note">{f.rejected}</Message>}
+        {f.rejected && (
+          <Message kind="note">
+            {f.rejected}
+            {f.upgrade && (
+              <>
+                {" "}
+                <PlansLink>See {f.upgrade.name}</PlansLink>
+              </>
+            )}
+          </Message>
+        )}
       </div>
     );
   }

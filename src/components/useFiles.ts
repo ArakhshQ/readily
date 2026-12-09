@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Item } from "./FileList";
-import { formatBytes, isAudio, maxBytesFor, isHeic, isImage, isPdf, isVideo } from "@/lib/files";
+import { IS_APP } from "@/lib/app";
+import { isAudio, isHeic, isImage, isPdf, isVideo } from "@/lib/files";
+import { currentPlan, sizeLimit, sizeProblem } from "@/lib/limits";
+import type { Plan } from "@/lib/plans";
 import { takeHandoff } from "@/lib/handoff";
 import type { InputKind } from "@/lib/tools";
 
@@ -41,17 +44,27 @@ export function useFiles(kind: InputKind, multiple: boolean) {
   const [rejected, setRejected] = useState<string | null>(null);
   const took = useRef(false);
 
+  const [upgrade, setUpgrade] = useState<Plan | null>(null);
+
   const add = useCallback(
-    (files: File[]) => {
+    async (files: File[]) => {
       const ok: File[] = [];
       const bad: string[] = [];
+      let up: Plan | null = null;
+      // Files over the Free limits are checked against the visitor's own plan.
+      const big = files.some((f) => f.size > sizeLimit("free", f));
+      const plan = big ? await currentPlan() : "free";
       for (const f of files) {
         const right = CHECK[kind].test(f);
+        const tooBig = right ? sizeProblem(plan, f, IS_APP) : null;
         if (!right) bad.push(`${f.name} isn't ${CHECK[kind].label}`);
-        else if (f.size > maxBytesFor(f)) bad.push(`${f.name} is larger than ${formatBytes(maxBytesFor(f))}`);
-        else ok.push(f);
+        else if (tooBig) {
+          bad.push(tooBig.text.replace(/\.$/, ""));
+          if (tooBig.upgrade && (!up || tooBig.upgrade.level > up.level)) up = tooBig.upgrade;
+        } else ok.push(f);
       }
-      setRejected(bad.length ? `${bad.join("; ")}. ${bad.length === 1 ? "It was" : "They were"} skipped.` : null);
+      setRejected(bad.length ? `${bad.join(". ")}. ${bad.length === 1 ? "It was" : "They were"} skipped.` : null);
+      setUpgrade(up);
       if (!ok.length) return;
       const fresh = ok.map((file) => ({ id: newId(), file }));
       setItems((prev) => (multiple ? [...prev, ...fresh] : fresh.slice(0, 1)));
@@ -77,5 +90,5 @@ export function useFiles(kind: InputKind, multiple: boolean) {
     setItems((prev) => prev.map((it) => (it.id === id ? { ...it, detail } : it)));
   }, []);
 
-  return { items, setItems, add, rejected, setRejected, setDetail };
+  return { items, setItems, add, rejected, setRejected, upgrade, setDetail };
 }

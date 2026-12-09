@@ -13,16 +13,6 @@ export interface Output {
   uploaded?: boolean;
 }
 
-export const MAX_FILE_BYTES = 200 * 1024 * 1024; // 200 MB per file, a safety limit for phones
-/** Videos and audio are read straight from disk by the video engine, not copied into
- * memory, so they can be much bigger. */
-export const MAX_MEDIA_BYTES = 2 * 1024 * 1024 * 1024; // 2 GB
-
-/** The size limit for one file of this kind. */
-export function maxBytesFor(file: File): number {
-  return isVideo(file) || isAudio(file) ? MAX_MEDIA_BYTES : MAX_FILE_BYTES;
-}
-
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   const units = ["KB", "MB", "GB", "TB"];

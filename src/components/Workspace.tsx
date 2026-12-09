@@ -7,7 +7,9 @@ import { FileList, type Item } from "./FileList";
 import { Message, Progress } from "./Message";
 import { ResultPanel } from "./ResultPanel";
 import { ToolErrorMessage } from "./ToolErrorMessage";
+import { PlansLink } from "./PlansLink";
 import type { Output } from "@/lib/files";
+import type { Plan } from "@/lib/plans";
 import type { Tool, ToolSlug } from "@/lib/tools";
 
 interface Props {
@@ -16,6 +18,8 @@ interface Props {
   setItems: (items: Item[]) => void;
   add: (files: File[]) => void;
   rejected: string | null;
+  /** The plan that would open a file that was too big. */
+  upgrade?: Plan | null;
   listHeading: string;
   reorder?: boolean;
   options?: React.ReactNode;
@@ -57,7 +61,17 @@ export function Workspace(p: Props) {
         </>
       )}
 
-      {p.rejected && <Message kind="note">{p.rejected}</Message>}
+      {p.rejected && (
+        <Message kind="note">
+          {p.rejected}
+          {p.upgrade && (
+            <>
+              {" "}
+              <PlansLink>See {p.upgrade.name}</PlansLink>
+            </>
+          )}
+        </Message>
+      )}
 
       {!empty && p.options && <div className="options">{p.options}</div>}
 
