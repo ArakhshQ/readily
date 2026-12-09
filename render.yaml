@@ -48,6 +48,14 @@ services:
       - path: /*
         name: X-Frame-Options
         value: SAMEORIGIN
+      # Cross-origin isolation: lets the video engine use several CPU cores (SharedArrayBuffer).
+      # "credentialless" still allows images and files from other sites, without cookies.
+      - path: /*
+        name: Cross-Origin-Opener-Policy
+        value: same-origin
+      - path: /*
+        name: Cross-Origin-Embedder-Policy
+        value: credentialless
       - path: /_next/static/*
         name: Cache-Control
         value: public, max-age=31536000, immutable

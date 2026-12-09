@@ -10,27 +10,135 @@ function abs(path: string) {
   return new URL(path, window.location.origin).href;
 }
 
+/** True when the browser allows the multi-threaded engine: the page must be cross-origin
+ * isolated (the COOP/COEP headers in render.yaml) and the device needs more than one core. */
+export function canUseThreads(): boolean {
+  return typeof window !== "undefined" && window.crossOriginIsolated === true && typeof SharedArrayBuffer !== "undefined" && (navigator.hardwareConcurrency ?? 1) > 1;
+}
+
+let threaded = false;
+let threadsBroken = false;
+/** Whether the engine that's running uses several cores. */
+export function engineIsThreaded(): boolean {
+  return threaded;
+}
+
+async function startEngine(mt: boolean): Promise<FFmpeg> {
+  // Loaded from Readily's own copy (public/vendor) instead of the bundle,
+  // because the library builds its worker URL at runtime.
+  const mod = (await import(/* turbopackIgnore: true */ /* webpackIgnore: true */ abs("/vendor/ffmpeg/esm/index.js"))) as {
+    FFmpeg: new () => FFmpeg;
+  };
+  const ff = new mod.FFmpeg();
+  const dir = mt ? "/vendor/ffmpeg/core-mt" : "/vendor/ffmpeg/core";
+  const loading = ff.load({
+    coreURL: abs(`${dir}/ffmpeg-core.js`),
+    wasmURL: abs(`${dir}/ffmpeg-core.wasm`),
+    ...(mt ? { workerURL: abs(`${dir}/ffmpeg-core.worker.js`) } : {}),
+    classWorkerURL: abs("/vendor/ffmpeg/esm/worker.js"),
+  });
+  if (mt) {
+    // If the multi-threaded engine doesn't start within a minute, use the ordinary one.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error("timed out")), 60_000)));
+    try {
+      await Promise.race([loading, timeout]);
+    } catch (e) {
+      ff.terminate();
+      throw e;
+    } finally {
+      clearTimeout(timer);
+    }
+  } else await loading;
+  return ff;
+}
+
 async function engine(): Promise<FFmpeg> {
   if (!instance) {
     instance = (async () => {
-      // Loaded from Readily's own copy (public/vendor) instead of the bundle,
-      // because the library builds its worker URL at runtime.
-      const mod = (await import(/* turbopackIgnore: true */ /* webpackIgnore: true */ abs("/vendor/ffmpeg/esm/index.js"))) as {
-        FFmpeg: new () => FFmpeg;
-      };
-      const ff = new mod.FFmpeg();
-      await ff.load({
-        coreURL: abs("/vendor/ffmpeg/core/ffmpeg-core.js"),
-        wasmURL: abs("/vendor/ffmpeg/core/ffmpeg-core.wasm"),
-        classWorkerURL: abs("/vendor/ffmpeg/esm/worker.js"),
-      });
-      return ff;
+      if (canUseThreads() && !threadsBroken) {
+        try {
+          const ff = await startEngine(true);
+          threaded = true;
+          return ff;
+        } catch (e) {
+          console.warn("Multi-threaded video engine unavailable, using the single-threaded one", e);
+        }
+      }
+      threaded = false;
+      return startEngine(false);
     })().catch((e) => {
       instance = null;
       throw new Error(`The video engine couldn't start in this browser. ${e instanceof Error ? e.message : ""}`.trim());
     });
   }
   return instance;
+}
+
+/** Thrown when the multi-threaded engine stops making progress; the job then reruns on the
+ * ordinary engine. */
+class Stalled extends Error {}
+const STALL_MS = 90_000;
+
+/** How many threads each part of a job may use. The engine has a fixed pool of 32 threads
+ * and freezes if a job asks for more, so nothing is left on "automatic". */
+function threadArgs(args: string[]): string[] {
+  const cores = navigator.hardwareConcurrency || 2;
+  const t = String(Math.min(4, Math.max(2, cores)));
+  const inputs = args.filter((a) => a === "-i").length;
+  const dec = inputs > 1 ? "1" : t;
+  const out: string[] = ["-filter_threads", "1", "-filter_complex_threads", "1"];
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "-i") out.push("-threads", dec);
+    // The last argument is the output: its encoder gets the threads.
+    if (i === args.length - 1 && args[i - 1] !== "-i") out.push("-threads", t);
+    out.push(args[i]);
+  }
+  return out;
+}
+
+/** Runs ffmpeg. On the multi-threaded engine, a job that goes quiet for 90 seconds is
+ * stopped and the ordinary engine is used from then on (for this visit). */
+async function exec(ff: FFmpeg, args: string[]): Promise<number> {
+  if (!threaded) return ff.exec(args);
+  let last = Date.now();
+  const bump = () => {
+    last = Date.now();
+  };
+  ff.on("log", bump);
+  ff.on("progress", bump);
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const stall = new Promise<never>((_, reject) => {
+    timer = setInterval(() => {
+      if (Date.now() - last > STALL_MS) reject(new Stalled("stalled"));
+    }, 5000);
+  });
+  try {
+    return await Promise.race([ff.exec(threadArgs(args)), stall]);
+  } catch (e) {
+    if (e instanceof Stalled) {
+      console.warn("Multi-threaded video engine stopped responding; switching to the single-threaded one");
+      threadsBroken = true;
+      threaded = false;
+      instance = null;
+      ff.terminate();
+    }
+    throw e;
+  } finally {
+    clearInterval(timer);
+    ff.off("log", bump);
+    ff.off("progress", bump);
+  }
+}
+
+/** Runs a job, and once more on the ordinary engine if the multi-threaded one froze. */
+async function withRetry<T>(job: () => Promise<T>): Promise<T> {
+  try {
+    return await job();
+  } catch (e) {
+    if (e instanceof Stalled) return job();
+    throw e;
+  }
 }
 
 /** Facts about a video or audio file, read by the browser itself. */
@@ -64,7 +172,8 @@ interface Job {
 
 /** Runs one ffmpeg job. Jobs queue up so the single engine never runs two at once. */
 function run(job: Job): Promise<Blob> {
-  const task = queue.then(async () => {
+  const task = queue.then(() =>
+    withRetry(async () => {
     job.onProgress?.(0, "Loading the video engine (first time only)");
     const ff = await engine();
     const ext = (job.file.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -85,12 +194,13 @@ function run(job: Job): Promise<Blob> {
     try {
       job.onProgress?.(0.01, job.label);
       disk = await attach(ff, [{ name: input, file: job.file }]);
-      const code = await ff.exec(job.args(disk.path(input), output));
+      const code = await exec(ff, job.args(disk.path(input), output));
       if (code !== 0) throw new Error(lastLog || "processing failed");
       const data = (await ff.readFile(output)) as Uint8Array;
       if (!data.length) throw new Error("the result was empty");
       return new Blob([data as BlobPart], { type: job.outMime });
     } catch (e) {
+      if (e instanceof Stalled) throw e;
       const why = e instanceof Error ? e.message : String(e);
       throw new Error(`${job.file.name} couldn't be processed (${why.slice(0, 140)}). The file may be damaged or use a format this browser can't decode.`);
     } finally {
@@ -99,7 +209,8 @@ function run(job: Job): Promise<Blob> {
       await disk?.detach();
       await ff.deleteFile(output).catch(() => {});
     }
-  });
+    }),
+  );
   queue = task.catch(() => {});
   return task;
 }
@@ -189,39 +300,54 @@ const LEVELS: Record<VideoLevel, { height: number; crf: number; audio: string; l
   small: { height: 480, crf: 32, audio: "64k", label: "480p" },
 };
 
-export async function compressVideo(file: File, level: VideoLevel, meta: { duration: number; height: number }, onProgress?: Job["onProgress"]): Promise<Output> {
+export async function compressVideo(
+  file: File,
+  level: VideoLevel,
+  meta: { duration: number; height: number; width?: number },
+  onProgress?: Job["onProgress"],
+): Promise<Output> {
   const L = LEVELS[level];
-  const h = meta.height ? Math.min(meta.height, L.height) : L.height;
-  const even = h - (h % 2);
-  const blob = await run({
-    file,
-    expected: meta.duration,
-    outExt: "mp4",
-    outMime: "video/mp4",
-    label: "Compressing video",
-    onProgress,
-    args: (i, o) => [
-      "-i",
-      i,
-      "-vf",
-      `scale=-2:${even}`,
-      "-c:v",
-      "libx264",
-      "-preset",
-      "veryfast",
-      "-crf",
-      String(L.crf),
-      "-pix_fmt",
-      "yuv420p",
-      "-c:a",
-      "aac",
-      "-b:a",
-      L.audio,
-      "-movflags",
-      "+faststart",
-      o,
-    ],
+  // The level sets the short side, so portrait phone videos keep their sharpness too.
+  const short = meta.height && meta.width ? Math.min(meta.width, meta.height) : meta.height;
+  const target = short ? Math.min(short, L.height) : L.height;
+  const even = target - (target % 2);
+  // Fast path: the browser's own video encoder (often the graphics chip), many times
+  // faster than the engine below. Falls back to the engine if the browser can't do it.
+  let blob = await compressWithWebCodecs(file, even, onProgress).catch((e) => {
+    console.warn("Fast video compression unavailable, using the video engine", e);
+    return null;
   });
+  if (!blob) {
+    blob = await run({
+      file,
+      expected: meta.duration,
+      outExt: "mp4",
+      outMime: "video/mp4",
+      label: "Compressing video",
+      onProgress,
+      args: (i, o) => [
+        "-i",
+        i,
+        "-vf",
+        `scale='if(gt(iw,ih),-2,${even})':'if(gt(iw,ih),${even},-2)'`,
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-crf",
+        String(L.crf),
+        "-pix_fmt",
+        "yuv420p",
+        "-c:a",
+        "aac",
+        "-b:a",
+        L.audio,
+        "-movflags",
+        "+faststart",
+        o,
+      ],
+    });
+  }
   if (blob.size >= file.size) {
     return {
       blob: file,
@@ -236,6 +362,46 @@ export async function compressVideo(file: File, level: VideoLevel, meta: { durat
     name: `${baseName(file.name)} (compressed).mp4`,
     checks: [`${saved}% smaller`, `${formatBytes(blob.size)} (was ${formatBytes(file.size)})`, `${even}p MP4`],
   };
+}
+
+/** Compresses with WebCodecs (through Mediabunny). Returns null when this browser can't
+ * decode the video, encode H.264, or keep the sound, so the caller uses ffmpeg instead. */
+async function compressWithWebCodecs(file: File, shortSide: number, onProgress?: Job["onProgress"]): Promise<Blob | null> {
+  if (typeof VideoEncoder === "undefined" || typeof VideoDecoder === "undefined" || typeof AudioEncoder === "undefined") return null;
+  const mb = await import("mediabunny");
+  const input = new mb.Input({ formats: mb.ALL_FORMATS, source: new mb.BlobSource(file) });
+  try {
+    const video = await input.getPrimaryVideoTrack();
+    if (!video || !(await video.canDecode())) return null;
+    const audio = await input.getPrimaryAudioTrack();
+    const portrait = video.displayHeight > video.displayWidth;
+    const longSide = Math.round((shortSide * Math.max(video.displayWidth, video.displayHeight)) / Math.max(1, Math.min(video.displayWidth, video.displayHeight)));
+    const w = portrait ? shortSide : longSide - (longSide % 2);
+    const h = portrait ? longSide - (longSide % 2) : shortSide;
+    // About what x264 gives for phone footage at these sizes: 4.5 Mbps at 1080p, less for smaller.
+    const bitrate = Math.max(400_000, Math.round(4_500_000 * ((shortSide / 1080) ** 2)));
+    if (!(await mb.canEncodeVideo("avc", { width: w, height: h, bitrate }))) return null;
+    const aacOk = await mb.canEncodeAudio("aac");
+    if (audio && !aacOk && audio.codec !== "aac") return null;
+
+    const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: "in-memory" }), target: new mb.BufferTarget() });
+    const conversion = await mb.Conversion.init({
+      input,
+      output,
+      video: { width: w, height: h, fit: "contain", codec: "avc", bitrate, forceTranscode: true },
+      // AAC when the browser can make it; otherwise an AAC track is copied as it is.
+      audio: aacOk ? { codec: "aac", bitrate: shortSide >= 1080 ? 128_000 : shortSide >= 720 ? 96_000 : 64_000 } : {},
+    });
+    // Never drop the sound or the picture silently.
+    if (!conversion.isValid || conversion.discardedTracks.some((d) => d.track === video || d.track === audio)) return null;
+    conversion.onProgress = (p) => onProgress?.(Math.min(0.99, p), "Compressing video");
+    onProgress?.(0.01, "Compressing video");
+    await conversion.execute();
+    const buf = (output.target as InstanceType<typeof mb.BufferTarget>).buffer;
+    return buf && buf.byteLength ? new Blob([buf], { type: "video/mp4" }) : null;
+  } finally {
+    input.dispose?.();
+  }
 }
 
 // ---------------------------------------------------------------- audio
@@ -302,7 +468,8 @@ export function ffRun(opts: {
   label: string;
   onProgress?: (p: number, label: string) => void;
 }): Promise<Blob> {
-  const task = queue.then(async () => {
+  const task = queue.then(() =>
+    withRetry(async () => {
     opts.onProgress?.(0, "Loading the audio and video engine (first time only)");
     const ff = await engine();
     const onProg = ({ time }: { time: number }) => {
@@ -326,12 +493,13 @@ export function ffRun(opts: {
         await ff.writeFile(i.name, bytes);
       }
       disk = await attach(ff, fromDisk.map((i) => ({ name: i.name, file: i.data })));
-      const code = await ff.exec(opts.args.map((a) => disk!.path(a)));
+      const code = await exec(ff, opts.args.map((a) => disk!.path(a)));
       if (code !== 0) throw new Error(lastLog || "processing failed");
       const data = (await ff.readFile(opts.output)) as Uint8Array;
       if (!data.length) throw new Error("the result was empty");
       return new Blob([data as BlobPart], { type: opts.mime });
     } catch (e) {
+      if (e instanceof Stalled) throw e;
       const why = e instanceof Error ? e.message : String(e);
       throw new Error(`This file couldn't be processed (${why.slice(0, 160)}). It may be damaged or in a format this browser can't decode.`);
     } finally {
@@ -341,7 +509,8 @@ export function ffRun(opts: {
       for (const i of inMemory) await ff.deleteFile(i.name).catch(() => {});
       await ff.deleteFile(opts.output).catch(() => {});
     }
-  });
+    }),
+  );
   queue = task.catch(() => {});
   return task;
 }
@@ -613,7 +782,8 @@ export async function mergeVideos(
   } else ({ width: W, height: H } = socialSize(opts.shape, opts.hd));
   const total = clips.reduce((a, c) => a + (c.duration || 0), 0);
 
-  const task = queue.then(async () => {
+  const task = queue.then(() =>
+    withRetry(async () => {
     onProgress?.(0, "Loading the video engine (first time only)");
     const ff = await engine();
     const names = clips.map((c, i) => `clip${i}.${(c.file.name.split(".").pop() || "mp4").toLowerCase().replace(/[^a-z0-9]/g, "")}`);
@@ -635,7 +805,10 @@ export async function mergeVideos(
       const hasAudio: boolean[] = [];
       for (const n of paths) {
         log = "";
-        await ff.exec(["-hide_banner", "-i", n]).catch(() => 1);
+        await exec(ff, ["-hide_banner", "-i", n]).catch((e) => {
+          if (e instanceof Stalled) throw e;
+          return 1;
+        });
         hasAudio.push(/Stream #\d+:\d+.*Audio:/.test(log));
       }
       const parts: string[] = [];
@@ -651,7 +824,7 @@ export async function mergeVideos(
       const chain = clips.map((_, i) => `[v${i}][a${i}]`).join("");
       parts.push(`${chain}concat=n=${clips.length}:v=1:a=1[v][a]`);
       ff.on("progress", onProg);
-      const code = await ff.exec([
+      const code = await exec(ff, [
         ...paths.flatMap((n) => ["-i", n]),
         ...extra,
         "-filter_complex", parts.join(";"),
@@ -667,6 +840,7 @@ export async function mergeVideos(
       if (!data.length) throw new Error("the result was empty");
       return new Blob([data as BlobPart], { type: "video/mp4" });
     } catch (e) {
+      if (e instanceof Stalled) throw e;
       const why = e instanceof Error ? e.message : String(e);
       throw new Error(`These videos couldn't be joined (${why.slice(0, 140)}). One of them may be damaged or in a format this browser can't decode.`);
     } finally {
@@ -675,7 +849,8 @@ export async function mergeVideos(
       await disk?.detach();
       await ff.deleteFile("merged.mp4").catch(() => {});
     }
-  });
+    }),
+  );
   queue = task.catch(() => {});
   const blob = await task;
   return {

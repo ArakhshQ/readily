@@ -30,6 +30,11 @@ copy(nm("@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz"), out("tesser
 copy(nm("@ffmpeg/ffmpeg/dist/esm"), out("ffmpeg/esm"));
 copy(nm("@ffmpeg/core/dist/esm/ffmpeg-core.js"), out("ffmpeg/core/ffmpeg-core.js"));
 copy(nm("@ffmpeg/core/dist/esm/ffmpeg-core.wasm"), out("ffmpeg/core/ffmpeg-core.wasm"));
+// Multi-threaded core: used when the page is cross-origin isolated (see render.yaml headers),
+// several times faster on computers with more than one core.
+for (const f of ["ffmpeg-core.js", "ffmpeg-core.wasm", "ffmpeg-core.worker.js"]) {
+  copy(nm(`@ffmpeg/core-mt/dist/esm/${f}`), out(`ffmpeg/core-mt/${f}`));
+}
 
 // ONNX Runtime (runs the background remover and object eraser models)
 for (const f of ["ort.wasm.min.mjs", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm"]) {
