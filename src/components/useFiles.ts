@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Item } from "./FileList";
-import { MAX_FILE_BYTES, formatBytes, isAudio, isHeic, isImage, isPdf, isVideo } from "@/lib/files";
+import { formatBytes, isAudio, maxBytesFor, isHeic, isImage, isPdf, isVideo } from "@/lib/files";
 import { takeHandoff } from "@/lib/handoff";
 import type { InputKind } from "@/lib/tools";
 
@@ -48,7 +48,7 @@ export function useFiles(kind: InputKind, multiple: boolean) {
       for (const f of files) {
         const right = CHECK[kind].test(f);
         if (!right) bad.push(`${f.name} isn't ${CHECK[kind].label}`);
-        else if (f.size > MAX_FILE_BYTES) bad.push(`${f.name} is larger than ${formatBytes(MAX_FILE_BYTES)}`);
+        else if (f.size > maxBytesFor(f)) bad.push(`${f.name} is larger than ${formatBytes(maxBytesFor(f))}`);
         else ok.push(f);
       }
       setRejected(bad.length ? `${bad.join("; ")}. ${bad.length === 1 ? "It was" : "They were"} skipped.` : null);

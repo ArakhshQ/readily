@@ -81,10 +81,11 @@ function run(job: Job): Promise<Blob> {
     };
     ff.on("progress", onProg);
     ff.on("log", onLog);
+    let disk: Awaited<ReturnType<typeof attach>> | null = null;
     try {
       job.onProgress?.(0.01, job.label);
-      await ff.writeFile(input, new Uint8Array(await job.file.arrayBuffer()));
-      const code = await ff.exec(job.args(input, output));
+      disk = await attach(ff, [{ name: input, file: job.file }]);
+      const code = await ff.exec(job.args(disk.path(input), output));
       if (code !== 0) throw new Error(lastLog || "processing failed");
       const data = (await ff.readFile(output)) as Uint8Array;
       if (!data.length) throw new Error("the result was empty");
@@ -95,7 +96,7 @@ function run(job: Job): Promise<Blob> {
     } finally {
       ff.off("progress", onProg);
       ff.off("log", onLog);
-      await ff.deleteFile(input).catch(() => {});
+      await disk?.detach();
       await ff.deleteFile(output).catch(() => {});
     }
   });
@@ -104,6 +105,43 @@ function run(job: Job): Promise<Blob> {
 }
 
 const sec = (n: number) => n.toFixed(3);
+
+let diskSeq = 0;
+type FsType = Parameters<FFmpeg["mount"]>[0];
+
+/** Lets the engine read the user's own files straight from disk as it goes, instead of
+ * copying each whole file into memory first. That's what makes videos over a few hundred
+ * MB work, on phones too. Returns the path to use for each name. */
+async function attach(ff: FFmpeg, files: { name: string; file: Blob }[]): Promise<{ path: (name: string) => string; detach: () => Promise<void> }> {
+  const paths: Record<string, string> = {};
+  const path = (name: string) => paths[name] ?? name;
+  if (!files.length) return { path, detach: async () => {} };
+  const dir = `/disk${++diskSeq}`;
+  try {
+    await ff.createDir(dir);
+    // A File made from a File points at the same data on disk; nothing is copied.
+    const named = files.map((f) => new File([f.file], f.name, { type: f.file.type }));
+    await ff.mount("WORKERFS" as FsType, { files: named }, dir);
+    for (const f of files) paths[f.name] = `${dir}/${f.name}`;
+    return {
+      path,
+      detach: async () => {
+        await ff.unmount(dir).catch(() => {});
+        await ff.deleteDir(dir).catch(() => {});
+      },
+    };
+  } catch {
+    // An engine that can't read from disk: copy into memory, as before.
+    await ff.deleteDir(dir).catch(() => {});
+    for (const f of files) await ff.writeFile(f.name, new Uint8Array(await f.file.arrayBuffer()));
+    return {
+      path,
+      detach: async () => {
+        for (const f of files) await ff.deleteFile(f.name).catch(() => {});
+      },
+    };
+  }
+}
 
 // ---------------------------------------------------------------- video
 
@@ -277,12 +315,18 @@ export function ffRun(opts: {
     };
     ff.on("progress", onProg);
     ff.on("log", onLog);
+    // The user's own files are read from disk; small made-up inputs (subtitle text,
+    // caption images and the lists that name them) are written into memory.
+    const fromDisk = opts.inputs.filter((i): i is { name: string; data: File } => i.data instanceof File);
+    const inMemory = opts.inputs.filter((i) => !(i.data instanceof File));
+    let disk: Awaited<ReturnType<typeof attach>> | null = null;
     try {
-      for (const i of opts.inputs) {
+      for (const i of inMemory) {
         const bytes = i.data instanceof Blob ? new Uint8Array(await i.data.arrayBuffer()) : i.data;
         await ff.writeFile(i.name, bytes);
       }
-      const code = await ff.exec(opts.args);
+      disk = await attach(ff, fromDisk.map((i) => ({ name: i.name, file: i.data })));
+      const code = await ff.exec(opts.args.map((a) => disk!.path(a)));
       if (code !== 0) throw new Error(lastLog || "processing failed");
       const data = (await ff.readFile(opts.output)) as Uint8Array;
       if (!data.length) throw new Error("the result was empty");
@@ -293,7 +337,8 @@ export function ffRun(opts: {
     } finally {
       ff.off("progress", onProg);
       ff.off("log", onLog);
-      for (const i of opts.inputs) await ff.deleteFile(i.name).catch(() => {});
+      await disk?.detach();
+      for (const i of inMemory) await ff.deleteFile(i.name).catch(() => {});
       await ff.deleteFile(opts.output).catch(() => {});
     }
   });
@@ -581,14 +626,14 @@ export async function mergeVideos(
       if (total > 0 && s > 0) onProgress?.(Math.min(0.99, s / total), "Joining your videos");
     };
     ff.on("log", onLog);
+    let disk: Awaited<ReturnType<typeof attach>> | null = null;
     try {
-      for (let i = 0; i < clips.length; i++) {
-        onProgress?.(0.01, `Reading clip ${i + 1} of ${clips.length}`);
-        await ff.writeFile(names[i], new Uint8Array(await clips[i].file.arrayBuffer()));
-      }
+      onProgress?.(0.01, "Reading your clips");
+      disk = await attach(ff, clips.map((c, i) => ({ name: names[i], file: c.file })));
+      const paths = names.map((n) => disk!.path(n));
       // Which clips have sound? (ffmpeg lists the streams; a clip without sound gets silence.)
       const hasAudio: boolean[] = [];
-      for (const n of names) {
+      for (const n of paths) {
         log = "";
         await ff.exec(["-hide_banner", "-i", n]).catch(() => 1);
         hasAudio.push(/Stream #\d+:\d+.*Audio:/.test(log));
@@ -607,7 +652,7 @@ export async function mergeVideos(
       parts.push(`${chain}concat=n=${clips.length}:v=1:a=1[v][a]`);
       ff.on("progress", onProg);
       const code = await ff.exec([
-        ...names.flatMap((n) => ["-i", n]),
+        ...paths.flatMap((n) => ["-i", n]),
         ...extra,
         "-filter_complex", parts.join(";"),
         "-map", "[v]", "-map", "[a]",
@@ -627,7 +672,7 @@ export async function mergeVideos(
     } finally {
       ff.off("log", onLog);
       ff.off("progress", onProg);
-      for (const n of names) await ff.deleteFile(n).catch(() => {});
+      await disk?.detach();
       await ff.deleteFile("merged.mp4").catch(() => {});
     }
   });
