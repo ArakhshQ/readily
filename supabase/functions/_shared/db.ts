@@ -24,6 +24,15 @@ export async function userFromRequest(req: Request): Promise<{ id: string; email
   return { id: u.id, email: u.email };
 }
 
+/** An account's email, read with the service role (auth admin API). Null if it's gone. */
+export async function authUser(id: string): Promise<{ id: string; email?: string } | null> {
+  const res = await fetch(`${base()}/auth/v1/admin/users/${encodeURIComponent(id)}`, { headers: headers() });
+  if (res.status === 404) return null;
+  await check(res, "Reading the account");
+  const u = await res.json();
+  return u?.id ? { id: u.id, email: u.email } : null;
+}
+
 export async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   const res = await fetch(`${base()}/rest/v1/rpc/${fn}`, {
     method: "POST",

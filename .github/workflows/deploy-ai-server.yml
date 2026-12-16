@@ -31,6 +31,7 @@ jobs:
         run: |
           supabase functions deploy ai --project-ref "$PROJECT_REF" --yes
           supabase functions deploy billing --project-ref "$PROJECT_REF" --yes
+          supabase functions deploy admin-email --project-ref "$PROJECT_REF" --yes
           supabase functions deploy stripe-webhook --project-ref "$PROJECT_REF" --yes --no-verify-jwt
           supabase functions deploy health --project-ref "$PROJECT_REF" --yes --no-verify-jwt
           # Payments moved from Paddle to Stripe: remove the old Paddle webhook if it is still there.

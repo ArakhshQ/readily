@@ -4651,3 +4651,52 @@ select.input {
   gap: 8px;
   flex-wrap: wrap;
 }
+
+/* Admin: email a user */
+.admin-dialog {
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 20px;
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: 0 20px 60px rgba(15, 20, 40, 0.25);
+}
+.admin-dialog::backdrop {
+  background: rgba(15, 20, 40, 0.45);
+}
+.admin-email-form {
+  display: grid;
+  gap: 12px;
+}
+.admin-email-form label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.admin-email-form .input {
+  font-weight: 400;
+}
+.admin-email-form textarea {
+  resize: vertical;
+  min-height: 200px;
+  font: inherit;
+  line-height: 1.5;
+}
+.admin-email-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.admin-email-body {
+  white-space: pre-wrap;
+  font-size: 14px;
+  color: var(--ink-2);
+  margin: 8px 0 0;
+}
+.admin-failures li > .btn {
+  margin-top: 8px;
+}

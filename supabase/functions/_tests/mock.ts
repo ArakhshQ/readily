@@ -9,6 +9,10 @@ export const state = {
   credit_events: [] as Row[],
   billing_events: [] as Row[],
   refunds: [] as Row[],
+  admins: [] as Row[],
+  admin_emails: [] as Row[],
+  brevoBodies: [] as Row[],
+  brevoError: null as null | { status: number; message: string },
   invoices: [] as Row[],
   stripeRefundFails: false,
   stripeHeaders: [] as Record<string, string>[],
@@ -34,6 +38,10 @@ export function reset() {
   state.credit_events = [];
   state.billing_events = [];
   state.refunds = [];
+  state.admins = [];
+  state.admin_emails = [];
+  state.brevoBodies = [];
+  state.brevoError = null;
   state.invoices = [];
   state.stripeRefundFails = false;
   state.stripeHeaders = [];
@@ -139,6 +147,11 @@ export async function mockFetch(input: string | URL | Request, init: RequestInit
       const id = auth.replace(/^Bearer /i, "");
       return id.startsWith("user-") ? ok({ id, email: `${id}@example.com` }) : ok({ msg: "bad jwt" }, 401);
     }
+    const adminUser = url.pathname.match(/^\/auth\/v1\/admin\/users\/(.+)$/);
+    if (adminUser) {
+      const id = decodeURIComponent(adminUser[1]);
+      return state.profiles.some((p) => p.id === id) ? ok({ id, email: `${id}@example.com` }) : ok({ msg: "User not found" }, 404);
+    }
     const rest = url.pathname.match(/^\/rest\/v1\/(rpc\/)?(\w+)$/);
     if (rest) {
       if (rest[1]) {
@@ -190,6 +203,12 @@ export async function mockFetch(input: string | URL | Request, init: RequestInit
     }
   }
 
+  if (url.host === "api.brevo.com") {
+    const body = JSON.parse(await bodyText());
+    state.brevoBodies.push({ ...body, key: new Headers(init.headers).get("api-key") });
+    if (state.brevoError) return ok({ code: "bad", message: state.brevoError.message }, state.brevoError.status);
+    return ok({ messageId: "<msg-1@brevo>" }, 201);
+  }
   // ---------------- AI providers
   // Subtitles: "T:" + each line. subtitleMode "garbage" answers with no JSON at all;
   // "dropFirst" leaves out line 1 whenever more than one line is asked for (the AI merging lines).

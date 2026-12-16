@@ -98,3 +98,18 @@ order by p.created_at;
 ```
 
 When payments are connected, a server webhook (never the browser) sets `profiles.plan`.
+
+## Emailing a user from the admin page
+
+The admin page can send one email to any Readily account ("Email" next to a user, or
+"Email this user" under a failed AI job). It goes through Brevo's API from
+`support@readilytools.com`, and replies come back to support@.
+
+1. In Brevo: **SMTP & API → API keys → Generate a new API key** (name it `Readily admin`).
+2. In Supabase: **Edge Functions → Secrets → Add new secret**: `BREVO_API_KEY` = that key.
+   Paste it there directly; never in a chat or email.
+3. If Brevo says the sender isn't valid, add `support@readilytools.com` under
+   **Senders, Domains & Dedicated IPs → Senders** (the domain is already verified).
+
+At most 100 admin emails a day (Brevo's free plan allows 300, shared with sign-up emails).
+Every message sent is listed under "Emails sent" on the admin page.

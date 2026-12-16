@@ -3,6 +3,7 @@
 // The owner's private admin page. Anyone who isn't on the admins list (in the
 // database) just sees "This page doesn't exist": every number here comes from
 // database functions that refuse to answer for anyone else.
+import { EmailComposer, SentEmails, emailUser } from "./EmailUser";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../AuthProvider";
@@ -346,6 +347,8 @@ function Admin() {
       <AiHealth days={days} />
       <FeedbackInbox />
       <Users />
+      <SentEmails />
+      <EmailComposer />
     </div>
   );
 }
@@ -1020,6 +1023,9 @@ function Users() {
               <th className="num">AI jobs</th>
               <th>Last active</th>
               <th>Signed up</th>
+              <th>
+                <span className="sr-only">Email</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -1038,11 +1044,16 @@ function Users() {
                 <td className="num">{n(r.ai_jobs_30d)}</td>
                 <td>{ago(r.last_active)}</td>
                 <td>{new Date(r.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</td>
+                <td>
+                  <button type="button" className="btn btn-secondary btn-small" onClick={() => emailUser({ userId: r.id, email: r.email, name: r.full_name })}>
+                    Email
+                  </button>
+                </td>
               </tr>
             ))}
             {rows && !rows.length && (
               <tr>
-                <td colSpan={7} className="admin-empty">
+                <td colSpan={8} className="admin-empty">
                   {query ? "No one matches that search." : filter === "waitlist" ? "Nobody is on the waitlist yet." : filter === "paid" ? "No paid users yet." : "No accounts yet."}
                 </td>
               </tr>
@@ -1086,6 +1097,7 @@ interface FailedJob {
   credits: number;
   error: string | null;
   email: string | null;
+  user_id?: string | null;
 }
 
 function AiHealth({ days }: { days: number }) {
@@ -1177,6 +1189,22 @@ function AiHealth({ days }: { days: number }) {
                   {f.option === "best" ? " (best quality)" : ""} · {ago(f.created_at)} · {f.email ?? "deleted account"} · {n(f.credits)} credits refunded
                 </div>
                 <p className="admin-error-text">{f.error || "No error message"}</p>
+                {f.user_id && f.email && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-small"
+                    onClick={() =>
+                      emailUser({
+                        userId: f.user_id!,
+                        email: f.email!,
+                        subject: `Your ${toolName(f.tool)} job: fixed, please try again`,
+                        message: `Hi,\n\nYou used ${toolName(f.tool)} on Readily and it didn't finish. Sorry about that.\n\nThat was a problem on our side and it's fixed now. Your credits were refunded automatically, so you can run the same file again at no extra cost.\n\nIf anything still looks off, just reply to this email.\n\nThanks for using Readily,\nThe Readily team`,
+                      })
+                    }
+                  >
+                    Email this user
+                  </button>
+                )}
               </li>
             ))}
           </ol>

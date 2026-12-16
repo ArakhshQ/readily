@@ -495,6 +495,24 @@ create policy "Read own AI outputs" on storage.objects
 -- =========================================================== admin and visit counting
 -- Admins: add yourself once (SQL Editor):
 --   insert into public.admins (user_id) select id from auth.users where email = 'YOUR EMAIL';
+-- Emails sent from the admin page ("Email this user"), kept so the admin can see what
+-- was sent to whom. Only the admin-email function (service role) reads or writes it.
+create table if not exists public.admin_emails (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users (id) on delete set null,
+  to_email text not null,
+  subject text not null,
+  body text not null,
+  status text not null default 'sent',
+  error text,
+  provider_id text,
+  sent_by uuid,
+  created_at timestamptz not null default now()
+);
+create index if not exists admin_emails_created_idx on public.admin_emails (created_at desc);
+alter table public.admin_emails enable row level security;
+revoke all on public.admin_emails from anon, authenticated;
+
 create table if not exists public.admins (
   user_id uuid primary key references auth.users (id) on delete cascade,
   added_at timestamptz not null default now()
@@ -886,8 +904,10 @@ end;
 $$;
 
 -- AI jobs that failed recently, with the error, to spot a broken tool early.
+-- Now also returns the user's id (for "Email this user"); the old shape is dropped first.
+drop function if exists public.admin_failed_jobs(integer, integer);
 create or replace function public.admin_failed_jobs(p_days integer default 7, p_limit integer default 50)
-returns table (id uuid, created_at timestamptz, tool text, option text, credits integer, error text, email text)
+returns table (id uuid, created_at timestamptz, tool text, option text, credits integer, error text, email text, user_id uuid)
 language plpgsql
 stable
 security definer set search_path = public
@@ -895,7 +915,7 @@ as $$
 begin
   perform public.require_admin();
   return query
-  select j.id, j.created_at, j.tool, j.option, j.credits, j.error, u.email::text
+  select j.id, j.created_at, j.tool, j.option, j.credits, j.error, u.email::text, j.user_id
   from public.ai_jobs j
   left join auth.users u on u.id = j.user_id
   where j.status = 'failed' and j.created_at >= current_date - (least(greatest(p_days, 1), 365) - 1)
