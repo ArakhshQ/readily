@@ -362,6 +362,19 @@ Deno.test("translate subtitles: one translation per line, priced by characters, 
   assertEquals(credits("user-basic"), before, "refunded");
 });
 
+Deno.test("translate subtitles: lines the AI skips are asked for again, big jobs go in batches", async () => {
+  reset();
+  user("user-basic", "basic", 200);
+  state.subtitleDrop = true;
+  const lines = Array.from({ length: 130 }, (_, i) => `Line ${i + 1}`);
+  const r = await call("user-basic", { action: "run", tool: "translate-subtitles", target: "Persian", lines });
+  assertEquals(r.status, 200, JSON.stringify(r.body));
+  assertEquals(r.body.data.lines, lines.map((l) => `T:${l}`), "every line, in order");
+  const sent = state.anthropicBodies.map((b) => Object.keys(JSON.parse(String((b.messages as { content: string }[])[0].content))).length);
+  assert(sent[0] === 60, `first batch is 60 lines, got ${sent[0]}`);
+  assert(state.anthropicBodies.every((b) => Number(b.max_tokens) >= 800), "room for long scripts");
+});
+
 Deno.test("remove music from video: the voices-only track from the vocal remover", async () => {
   reset();
   user("user-pro", "pro", 700);

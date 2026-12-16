@@ -82,12 +82,16 @@ Use plain words and keep names, numbers and dates exactly as said. Never invent 
   };
 }
 
-/** Subtitle lines in, the same number of translated lines out, as a JSON array. */
+/** Subtitle lines in, numbered ("1", "2", …), and the same numbers back with the
+ * translations, as a JSON object. Numbers make a merged or skipped line easy to spot. */
 export function subtitlePrompt(lines: string[], target: string) {
+  const numbered = Object.fromEntries(lines.map((l, i) => [String(i + 1), l]));
+  const chars = lines.reduce((n, l) => n + l.length, 0);
   return {
-    system: `You translate video subtitles into ${target}. You get a JSON array of subtitle lines in order. Translate each line naturally, using the lines around it for context, and keep each translation about as short as the original so it can be read in time. Keep names and numbers. Reply with a JSON array of strings only: exactly ${lines.length} items, one per input line, in the same order. Never merge or split lines.`,
-    user: JSON.stringify(lines),
-    maxTokens: Math.min(16000, Math.ceil(JSON.stringify(lines).length / 1.5) + 1000),
+    system: `You translate video subtitles into ${target}. You get a JSON object of numbered subtitle lines, in order. Translate each line naturally, using the lines around it for context, and keep each translation about as short as the original so it can be read in time. Keep names and numbers. Reply with a JSON object only, no other text: the same ${lines.length} numbers as keys, each with its translated line. Never merge, split or skip lines; if a line is only a sound or a name, still give it its own entry.`,
+    user: JSON.stringify(numbered),
+    // Generous room: scripts like Arabic, Persian, Hindi or Chinese take more tokens per letter.
+    maxTokens: Math.min(16000, chars * 3 + lines.length * 12 + 800),
   };
 }
 

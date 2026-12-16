@@ -220,23 +220,55 @@ function subtitleLines(raw: unknown): string[] {
   return lines;
 }
 
-/** Translates subtitle lines in batches, keeping exactly one translation per line. */
+/** Translates subtitle lines in batches, keeping exactly one translation per line. Lines the
+ * AI merged, skipped or cut off are asked for again in smaller groups, down to one line. */
 async function translateLines(lines: string[], target: string): Promise<string[]> {
-  const out: string[] = [];
-  for (let i = 0; i < lines.length; i += 120) {
-    const batch = lines.slice(i, i + 120);
-    let got: string[] | null = null;
-    for (let attempt = 0; attempt < 2 && !got; attempt++) {
-      const raw = await claudeApi.claude({ model: claudeApi.MODEL_FAST(), ...claudeApi.subtitlePrompt(batch, target) });
-      try {
-        const parsed = JSON.parse(raw.replace(/^```(?:json)?|```$/g, "").trim());
-        if (Array.isArray(parsed) && parsed.length === batch.length) got = parsed.map((x) => String(x ?? ""));
-      } catch {
-        /* try once more */
-      }
+  const out: string[] = new Array(lines.length);
+  let calls = 0;
+  const maxCalls = Math.ceil(lines.length / 60) * 6 + 30;
+
+  async function ask(idx: number[]): Promise<Map<number, string>> {
+    const got = new Map<number, string>();
+    if (++calls > maxCalls) return got;
+    const raw = await claudeApi.claude({ model: claudeApi.MODEL_FAST(), ...claudeApi.subtitlePrompt(idx.map((i) => lines[i]), target) });
+    const start = raw.indexOf("{");
+    const end = raw.lastIndexOf("}");
+    if (start < 0 || end <= start) return got;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw.slice(start, end + 1));
+    } catch {
+      return got;
     }
-    if (!got) throw new Error("the translation came back with the wrong number of lines");
-    out.push(...got);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return got;
+    const obj = parsed as Record<string, unknown>;
+    idx.forEach((lineIdx, k) => {
+      const v = obj[String(k + 1)];
+      if (typeof v !== "string") return;
+      // An empty answer for a line that had words means the line was dropped.
+      if (!v.trim() && lines[lineIdx].trim()) return;
+      got.set(lineIdx, v);
+    });
+    return got;
+  }
+
+  async function translate(idx: number[], tries = 0): Promise<void> {
+    const got = await ask(idx);
+    for (const [i, v] of got) out[i] = v;
+    const missing = idx.filter((i) => !got.has(i));
+    if (!missing.length) return;
+    if (missing.length === 1) {
+      if (tries >= 1) throw new Error(`the AI couldn't translate line ${missing[0] + 1}`);
+      return translate(missing, tries + 1);
+    }
+    // Ask again for what's missing, in two halves.
+    const half = Math.ceil(missing.length / 2);
+    await translate(missing.slice(0, half));
+    await translate(missing.slice(half));
+  }
+
+  for (let i = 0; i < lines.length; i += 60) {
+    await translate(Array.from({ length: Math.min(60, lines.length - i) }, (_, k) => i + k));
   }
   return out;
 }
