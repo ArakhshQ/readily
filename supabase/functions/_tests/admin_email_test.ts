@@ -62,7 +62,9 @@ Deno.test("admin email: Brevo problems are explained and logged as not sent", as
   assert(String(r.body.error).includes("Senders"), r.body.error);
   assertEquals(state.admin_emails[0].status, "failed");
   state.brevoError = { status: 401, message: "Key not found" };
-  assert(String((await call(ADMIN, { action: "send", user_id: BOB, subject: "Hi", message: "Hello" })).body.error).includes("BREVO_API_KEY"));
+  assert(String((await call(ADMIN, { action: "send", user_id: BOB, subject: "Hi", message: "Hello" })).body.error).includes("xkeysib-"));
+  state.brevoError = { status: 401, message: "We have detected you are using an unrecognised IP address 1.2.3.4." };
+  assert(String((await call(ADMIN, { action: "send", user_id: BOB, subject: "Hi", message: "Hello" })).body.error).includes("Authorised IPs"));
   Deno.env.delete("BREVO_API_KEY");
   state.brevoError = null;
   const r2 = await call(ADMIN, { action: "send", user_id: BOB, subject: "Hi", message: "Hello" });

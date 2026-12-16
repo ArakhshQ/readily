@@ -29,7 +29,8 @@ export function toText(message: string): string {
 
 /** Sends the email and returns Brevo's message id. Errors are explained in plain words. */
 export async function sendEmail(to: { email: string; name?: string | null }, subject: string, message: string): Promise<string> {
-  const key = Deno.env.get("BREVO_API_KEY");
+  // Pasted keys sometimes carry spaces, quotes or a line break.
+  const key = Deno.env.get("BREVO_API_KEY")?.trim().replace(/^["']|["']$/g, "");
   if (!key) throw new HttpError(503, "Email isn't set up yet: add the BREVO_API_KEY secret in Supabase (Edge Functions → Secrets).");
   const from = FROM();
   const res = await fetch("https://api.brevo.com/v3/smtp/email", {
@@ -49,7 +50,15 @@ export async function sendEmail(to: { email: string; name?: string | null }, sub
   if (!res.ok) {
     const why = String(data?.message ?? "");
     console.error("brevo", res.status, why);
-    if (res.status === 401) throw new HttpError(502, "Brevo didn't accept the API key. Check the BREVO_API_KEY secret in Supabase.");
+    if (/unrecogni[sz]ed IP|IP address/i.test(why)) {
+      throw new HttpError(502, "Brevo blocked the request because it came from a new IP address. In Brevo: Security → Authorised IPs → deactivate blocking (the server's address changes), then send again.");
+    }
+    if (res.status === 401) {
+      throw new HttpError(
+        502,
+        `Brevo didn't accept the API key${why ? ` ("${why.slice(0, 160)}")` : ""}. Check the BREVO_API_KEY secret in Supabase: it should be an API key starting with xkeysib-, not the SMTP key (xsmtpsib-).`,
+      );
+    }
     if (/sender/i.test(why)) throw new HttpError(502, `Brevo won't send from ${from} yet. In Brevo, add it under Senders, Domains & Dedicated IPs → Senders.`);
     throw new HttpError(502, `Brevo couldn't send it (${res.status})${why ? `: ${why}` : ""}.`);
   }
