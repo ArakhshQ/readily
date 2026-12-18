@@ -109,6 +109,10 @@ function DrawPad({ ink, onDone }: { ink: string; onDone: (s: Sig | null) => void
           drawing.current = false;
           last.current = null;
         }}
+        onPointerCancel={() => {
+          drawing.current = false;
+          last.current = null;
+        }}
       />
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
         <button type="button" className="btn btn-primary" disabled={empty} onClick={async () => onDone(await trimToSig(ref.current!))}>
@@ -350,6 +354,7 @@ export default function SignPdf() {
                     setSpot((s) => ({ ...s, ...clamp((e.clientX - rect.left) / rect.width - d.dx, (e.clientY - rect.top) / rect.height - d.dy) }));
                   }}
                   onPointerUp={() => (drag.current = null)}
+                  onPointerCancel={() => (drag.current = null)}
                 />
               )}
             </div>

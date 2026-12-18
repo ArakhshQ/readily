@@ -20,7 +20,50 @@ const RATIOS = [
 ];
 
 type Rect = { x: number; y: number; w: number; h: number };
-type Corner = "nw" | "ne" | "sw" | "se";
+type Handle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
+type Kind = "move" | Handle;
+const HANDLES: Handle[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
+const MIN = 16;
+const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
+
+/** The crop box after dragging one of its handles by (dx, dy) image pixels. The opposite
+ * side stays put (for a side handle the other direction stays centred), the box stays
+ * inside the image, and a chosen shape (ratio) is kept. */
+export function resizeRect(kind: Handle, s: Rect, dx: number, dy: number, W: number, H: number, R: number): Rect {
+  const west = kind.includes("w");
+  const east = kind.includes("e");
+  const north = kind.includes("n");
+  const south = kind.includes("s");
+  let x1 = s.x;
+  let x2 = s.x + s.w;
+  let y1 = s.y;
+  let y2 = s.y + s.h;
+  if (west) x1 = clamp(x1 + dx, 0, x2 - MIN);
+  if (east) x2 = clamp(x2 + dx, x1 + MIN, W);
+  if (north) y1 = clamp(y1 + dy, 0, y2 - MIN);
+  if (south) y2 = clamp(y2 + dy, y1 + MIN, H);
+  let w = x2 - x1;
+  let h = y2 - y1;
+  const horiz = west || east;
+  const vert = north || south;
+  if (R) {
+    if (horiz && !vert) h = w / R;
+    else if (vert && !horiz) w = h * R;
+    else if (w / h > R) w = h * R;
+    else h = w / R;
+  }
+  // Room left from the fixed side (or around the centre), so the box never leaves the image.
+  const cx = s.x + s.w / 2;
+  const cy = s.y + s.h / 2;
+  const roomW = west ? s.x + s.w : east ? W - s.x : 2 * Math.min(cx, W - cx);
+  const roomH = north ? s.y + s.h : south ? H - s.y : 2 * Math.min(cy, H - cy);
+  const k = Math.min(1, roomW / w, roomH / h);
+  w = Math.max(MIN, w * k);
+  h = Math.max(MIN, h * k);
+  const x = west ? s.x + s.w - w : east ? s.x : cx - w / 2;
+  const y = north ? s.y + s.h - h : south ? s.y : cy - h / 2;
+  return { x: clamp(x, 0, W - w), y: clamp(y, 0, H - h), w: Math.min(w, W), h: Math.min(h, H) };
+}
 
 function fitRatio(W: number, H: number, r: number): Rect {
   if (!r) return { x: W * 0.1, y: H * 0.1, w: W * 0.8, h: H * 0.8 };
@@ -44,7 +87,7 @@ export default function CropImage() {
   const [rect, setRect] = useState<Rect>({ x: 0, y: 0, w: 1, h: 1 });
   const [format, setFormat] = useState<OutFormat | "same">("same");
   const stage = useRef<HTMLDivElement>(null);
-  const action = useRef<{ kind: "move" | Corner; sx: number; sy: number; start: Rect } | null>(null);
+  const [dragging, setDragging] = useState<Kind | null>(null);
 
   const item = f.items[0];
   useEffect(() => {
@@ -74,35 +117,47 @@ export default function CropImage() {
     return el && nat ? nat.w / el.getBoundingClientRect().width : 1;
   }
 
-  function onMove(e: React.PointerEvent) {
-    const a = action.current;
-    if (!a || !nat) return;
+  /** Starts a drag. Moves are followed on the whole window, so the drag keeps going when the
+   * finger or mouse leaves the picture, in every browser. */
+  function startDrag(e: React.PointerEvent, kind: Kind) {
+    if (!nat || (e.pointerType === "mouse" && e.button !== 0)) return;
+    e.preventDefault();
+    e.stopPropagation();
     const k = scale();
-    const dx = (e.clientX - a.sx) * k;
-    const dy = (e.clientY - a.sy) * k;
-    const s = a.start;
-    if (a.kind === "move") {
-      setRect({ ...s, x: Math.min(Math.max(0, s.x + dx), nat.w - s.w), y: Math.min(Math.max(0, s.y + dy), nat.h - s.h) });
-      return;
-    }
-    // Resize from the dragged corner, keeping the opposite corner fixed.
-    const left = a.kind === "nw" || a.kind === "sw";
-    const top = a.kind === "nw" || a.kind === "ne";
-    const ax = left ? s.x + s.w : s.x;
-    const ay = top ? s.y + s.h : s.y;
-    let w = Math.max(16, left ? s.w - dx : s.w + dx);
-    let h = Math.max(16, top ? s.h - dy : s.h + dy);
-    if (R) {
-      if (w / h > R) w = h * R;
-      else h = w / R;
-    }
-    w = Math.min(w, left ? ax : nat.w - ax);
-    h = Math.min(h, top ? ay : nat.h - ay);
-    if (R) {
-      if (w / h > R) w = h * R;
-      else h = w / R;
-    }
-    setRect({ x: left ? ax - w : ax, y: top ? ay - h : ay, w, h });
+    const sx = e.clientX;
+    const sy = e.clientY;
+    const start = rect;
+    const id = e.pointerId;
+    setDragging(kind);
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== id) return;
+      ev.preventDefault();
+      const dx = (ev.clientX - sx) * k;
+      const dy = (ev.clientY - sy) * k;
+      if (kind === "move") setRect({ ...start, x: clamp(start.x + dx, 0, nat.w - start.w), y: clamp(start.y + dy, 0, nat.h - start.h) });
+      else setRect(resizeRect(kind, start, dx, dy, nat.w, nat.h, R));
+    };
+    const end = (ev: PointerEvent) => {
+      if (ev.pointerId !== id) return;
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      setDragging(null);
+    };
+    window.addEventListener("pointermove", move, { passive: false });
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+  }
+
+  /** Arrow keys move the box; with Shift they make it bigger or smaller. */
+  function onKey(e: React.KeyboardEvent) {
+    if (!nat) return;
+    const step = Math.max(1, Math.round(Math.max(nat.w, nat.h) / 100));
+    const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    if (e.shiftKey) setRect(resizeRect("se", rect, d[0], d[1], nat.w, nat.h, R));
+    else setRect({ ...rect, x: clamp(rect.x + d[0], 0, nat.w - rect.w), y: clamp(rect.y + d[1], 0, nat.h - rect.h) });
   }
 
   const pct = (v: number, of: number) => `${(v / of) * 100}%`;
@@ -137,26 +192,29 @@ export default function CropImage() {
               </div>
             </fieldset>
             <div className="crop-wrap">
-              <div ref={stage} className="crop-stage" onPointerMove={onMove} onPointerUp={() => (action.current = null)} onPointerLeave={() => (action.current = null)}>
+              <div ref={stage} className={`crop-stage${dragging ? " dragging" : ""}`}>
                 <img src={url} alt="Image being cropped" draggable={false} />
+                {/* The dark area outside the crop, clipped to the picture. */}
+                <div className="crop-shade" aria-hidden="true">
+                  <div style={{ left: pct(rect.x, nat.w), top: pct(rect.y, nat.h), width: pct(rect.w, nat.w), height: pct(rect.h, nat.h) }} />
+                </div>
                 <div
                   className="crop-box"
+                  role="group"
+                  tabIndex={0}
+                  aria-label={`Crop area, ${Math.round(rect.w)} by ${Math.round(rect.h)} pixels. Arrow keys move it, Shift and arrow keys resize it.`}
                   style={{ left: pct(rect.x, nat.w), top: pct(rect.y, nat.h), width: pct(rect.w, nat.w), height: pct(rect.h, nat.h) }}
-                  onPointerDown={(e) => {
-                    e.preventDefault();
-                    (e.currentTarget.parentElement as HTMLElement).setPointerCapture(e.pointerId);
-                    const kind = ((e.target as HTMLElement).dataset.corner as Corner) || "move";
-                    action.current = { kind, sx: e.clientX, sy: e.clientY, start: rect };
-                  }}
+                  onPointerDown={(e) => startDrag(e, "move")}
+                  onKeyDown={onKey}
                 >
-                  {(["nw", "ne", "sw", "se"] as Corner[]).map((c) => (
-                    <span key={c} className={`crop-handle ${c}`} data-corner={c} aria-hidden="true" />
+                  {HANDLES.map((c) => (
+                    <span key={c} className={`crop-handle ${c}`} data-handle={c} aria-hidden="true" onPointerDown={(e) => startDrag(e, c)} />
                   ))}
                 </div>
               </div>
             </div>
             <p className="hint">
-              Crop area {Math.round(rect.w)} × {Math.round(rect.h)} px. Drag inside to move, drag a corner to resize.
+              Crop area {Math.round(rect.w)} × {Math.round(rect.h)} px. Drag inside the box to move it; drag a corner or side to resize.
             </p>
             <Segmented
               legend="Save as"

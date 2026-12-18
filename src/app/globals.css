@@ -1604,56 +1604,95 @@ main:has(> .principles:last-child) {
   place-items: center;
   background: var(--paper);
   border-radius: var(--radius);
-  padding: 12px;
+  padding: 24px;
+  overflow: hidden;
 }
 .crop-stage {
   position: relative;
   max-width: 100%;
   touch-action: none;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 .crop-stage img {
   display: block;
   max-width: 100%;
   max-height: 60vh;
+  pointer-events: none;
+}
+/* The dark area outside the crop, clipped to the picture (the handles are not clipped). */
+.crop-shade {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.crop-shade > div {
+  position: absolute;
+  box-shadow: 0 0 0 9999px rgba(15, 27, 61, 0.55);
 }
 .crop-box {
   position: absolute;
-  box-shadow: 0 0 0 9999px rgba(15, 27, 61, 0.55);
   outline: 2px solid var(--white);
   cursor: move;
   touch-action: none;
 }
-.crop-stage {
-  overflow: hidden;
+.crop-box:focus-visible {
+  outline: 3px solid var(--cobalt);
 }
+.crop-stage.dragging,
+.crop-stage.dragging * {
+  cursor: grabbing;
+}
+/* Each handle has a 44px touch area around a small visible dot. */
 .crop-handle {
   position: absolute;
-  width: 22px;
-  height: 22px;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  touch-action: none;
+  z-index: 1;
+}
+.crop-handle::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  transform: translate(-50%, -50%);
   background: var(--white);
   border: 2px solid var(--cobalt);
   border-radius: 50%;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
-.crop-handle.nw {
-  left: -11px;
-  top: -11px;
-  cursor: nwse-resize;
+.crop-handle.n::after,
+.crop-handle.s::after {
+  width: 26px;
+  height: 10px;
+  border-radius: 6px;
 }
-.crop-handle.ne {
-  right: -11px;
-  top: -11px;
-  cursor: nesw-resize;
+.crop-handle.e::after,
+.crop-handle.w::after {
+  width: 10px;
+  height: 26px;
+  border-radius: 6px;
 }
+.crop-handle.nw { left: 0; top: 0; cursor: nwse-resize; }
+.crop-handle.n { left: 50%; top: 0; cursor: ns-resize; }
+.crop-handle.ne { left: 100%; top: 0; cursor: nesw-resize; }
+.crop-handle.e { left: 100%; top: 50%; cursor: ew-resize; }
+.crop-handle.se { left: 100%; top: 100%; cursor: nwse-resize; }
+.crop-handle.s { left: 50%; top: 100%; cursor: ns-resize; }
+.crop-handle.sw { left: 0; top: 100%; cursor: nesw-resize; }
+.crop-handle.w { left: 0; top: 50%; cursor: ew-resize; }
+/* Corners sit above the side handles, so they win when the box is small. */
+.crop-handle.nw,
+.crop-handle.ne,
+.crop-handle.se,
 .crop-handle.sw {
-  left: -11px;
-  bottom: -11px;
-  cursor: nesw-resize;
-}
-.crop-handle.se {
-  right: -11px;
-  bottom: -11px;
-  cursor: nwse-resize;
+  z-index: 2;
 }
 
 /* Trim video and audio */

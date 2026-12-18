@@ -85,7 +85,8 @@ export async function fetchResult(f: AiFile): Promise<Blob> {
 
 /** The list of AI voices for voiceover and the voice changer. */
 export async function listVoices(): Promise<{ id: string; name: string; description: string; preview?: string }[]> {
-  const r = await call<{ voices: { id: string; name: string; description: string; preview?: string }[] }>({ action: "voices" });
+  const r = await call<{ voices?: { id: string; name: string; description: string; preview?: string }[] }>({ action: "voices" });
+  if (!Array.isArray(r?.voices) || !r.voices.length) throw new Error("The voices couldn't be loaded. Refresh the page to try again.");
   return r.voices;
 }
 

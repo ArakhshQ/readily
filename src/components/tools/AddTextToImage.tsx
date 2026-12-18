@@ -162,6 +162,7 @@ export default function AddTextToImage() {
                   set({ x: Math.min(0.98, Math.max(0.02, p.x + drag.current.dx)), y: Math.min(0.98, Math.max(0.02, p.y + drag.current.dy)) });
                 }}
                 onPointerUp={() => (drag.current = null)}
+                onPointerCancel={() => (drag.current = null)}
               />
               <p className="hint">Drag the text to move it.</p>
             </div>
